@@ -1,0 +1,127 @@
+#include <iostream>
+#include <vector>
+#include <iomanip>
+
+using namespace std;
+
+// 1. Факториал числа (рекурсивно)
+unsigned long long factorial(int n) {
+    if (n <= 1) return 1; // базовый случай
+    return n * factorial(n - 1); // шаг рекурсии
+}
+
+// 2. Числа трибоначчи (рекурсивно)
+int tribonacci(int n) {
+    if (n == 0 || n == 1) return 0; // базовые случаи
+    if (n == 2) return 1;
+    return tribonacci(n - 1) + tribonacci(n - 2) + tribonacci(n - 3);
+}
+
+// 3. Обход лабиринта 4x4 (backtracking)
+const int MAZE_SIZE = 4;
+char maze[MAZE_SIZE][MAZE_SIZE] = {
+    {'S', '.', '#', '.'},
+    {'.', '.', '.', '.'},
+    {'#', '#', '.', '#'},
+    {'.', '.', '.', 'F'}
+};
+bool visited[MAZE_SIZE][MAZE_SIZE] = { false };
+
+bool findMazePath(int x, int y) {
+    // Выход за границы
+    if (x < 0 || x >= MAZE_SIZE || y < 0 || y >= MAZE_SIZE) return false;
+    // Стена или уже посещённая клетка
+    if (maze[x][y] == '#' || visited[x][y]) return false;
+    // Достигнут финиш
+    if (maze[x][y] == 'F') return true;
+
+    visited[x][y] = true;
+
+    // Рекурсивный поиск в 4 направлениях: вниз, вверх, вправо, влево
+    if (findMazePath(x + 1, y) || findMazePath(x - 1, y) ||
+        findMazePath(x, y + 1) || findMazePath(x, y - 1)) {
+        if (maze[x][y] != 'S') maze[x][y] = '*'; // отмечаем путь
+        return true;
+    }
+
+    return false;
+}
+
+// 4. Задача о ходе коня (для доски KxK, стандартно 5x5 для быстрого выполнения)
+const int BOARD_SIZE = 5;
+int board[BOARD_SIZE][BOARD_SIZE];
+int moveX[8] = { 2, 1, -1, -2, -2, -1, 1, 2 };
+int moveY[8] = { 1, 2, 2, 1, -1, -2, -2, -1 };
+
+bool isSafeKnight(int x, int y) {
+    return (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE && board[x][y] == -1);
+}
+
+bool solveKnightTour(int x, int y, int moveCount) {
+    // Базовый случай: все клетки посещены
+    if (moveCount == BOARD_SIZE * BOARD_SIZE) return true;
+
+    for (int i = 0; i < 8; i++) {
+        int nextX = x + moveX[i];
+        int nextY = y + moveY[i];
+        if (isSafeKnight(nextX, nextY)) {
+            board[nextX][nextY] = moveCount;
+            if (solveKnightTour(nextX, nextY, moveCount + 1)) {
+                return true;
+            }
+            // Возврат (backtracking)
+            board[nextX][nextY] = -1;
+        }
+    }
+    return false;
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    // Тест 1: Факториал
+    cout << "1. Факториал 6: " << factorial(6) << "\n\n";
+
+    // Тест 2: Трибоначчи
+    cout << "2. Первые 10 чисел трибоначчи: ";
+    for (int i = 0; i < 10; i++) {
+        cout << tribonacci(i) << " ";
+    }
+    cout << "\n\n";
+
+    // Тест 3: Лабиринт 4x4
+    cout << "3. Обход лабиринта 4x4:\n";
+    if (findMazePath(0, 0)) {
+        for (int i = 0; i < MAZE_SIZE; i++) {
+            for (int j = 0; j < MAZE_SIZE; j++) {
+                cout << maze[i][j] << " ";
+            }
+            cout << "\n";
+        }
+    }
+    else {
+        cout << "Путь не найден\n";
+    }
+    cout << "\n";
+
+    // Тест 4: Ход коня
+    cout << "4. Задача о ходе коня (доска " << BOARD_SIZE << "x" << BOARD_SIZE << "):\n";
+    for (int i = 0; i < BOARD_SIZE; i++)
+        for (int j = 0; j < BOARD_SIZE; j++)
+            board[i][j] = -1;
+
+    board[0][0] = 0; // начальная позиция коня
+    if (solveKnightTour(0, 0, 1)) {
+        for (int i = 0; i < BOARD_SIZE; i++) {
+            for (int j = 0; j < BOARD_SIZE; j++) {
+                cout << setw(3) << board[i][j] << " ";
+            }
+            cout << "\n";
+        }
+    }
+    else {
+        cout << "Решение не найдено\n";
+    }
+
+    return 0;
+}
