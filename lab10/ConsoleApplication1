@@ -1,0 +1,549 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <random>
+#include <chrono>
+#include <iomanip>
+
+using namespace std;
+using namespace std::chrono;
+
+// ==========================================
+// ЧАСТЬ 1. AVL-ДЕРЕВО (Вариант 9)
+// Обязательные: вставка, балансировка, поиск, удаление
+// Доп. задание: подсчёт узлов в диапазоне [low, high]
+// ==========================================
+
+struct AVLNode {
+    int key;
+    AVLNode* left;
+    AVLNode* right;
+    int height;
+
+    explicit AVLNode(int k) : key(k), left(nullptr), right(nullptr), height(1) {}
+};
+
+class AVLTree {
+private:
+    AVLNode* root;
+
+    int height(AVLNode* node) const {
+        return node ? node->height : 0;
+    }
+
+    int balanceFactor(AVLNode* node) const {
+        return node ? height(node->left) - height(node->right) : 0;
+    }
+
+    void updateHeight(AVLNode* node) {
+        if (node) {
+            node->height = 1 + max(height(node->left), height(node->right));
+        }
+    }
+
+    // Малый правый поворот (LL)
+    AVLNode* rightRotate(AVLNode* y) {
+        AVLNode* x = y->left;
+        AVLNode* t2 = x->right;
+
+        x->right = y;
+        y->left = t2;
+
+        updateHeight(y);
+        updateHeight(x);
+        return x;
+    }
+
+    // Малый левый поворот (RR)
+    AVLNode* leftRotate(AVLNode* x) {
+        AVLNode* y = x->right;
+        AVLNode* t2 = y->left;
+
+        y->left = x;
+        x->right = t2;
+
+        updateHeight(x);
+        updateHeight(y);
+        return y;
+    }
+
+    // Балансировка узла (включает LR и RL повороты)
+    AVLNode* balance(AVLNode* node) {
+        if (!node) return nullptr;
+        updateHeight(node);
+        int bf = balanceFactor(node);
+
+        // Перевес влево
+        if (bf > 1) {
+            if (balanceFactor(node->left) < 0) {
+                node->left = leftRotate(node->left); // Левый-правый поворот
+            }
+            return rightRotate(node); // Правый поворот
+        }
+
+        // Перевес вправо
+        if (bf < -1) {
+            if (balanceFactor(node->right) > 0) {
+                node->right = rightRotate(node->right); // Правый-левый поворот
+            }
+            return leftRotate(node); // Левый поворот
+        }
+
+        return node;
+    }
+
+    AVLNode* insertNode(AVLNode* node, int key) {
+        if (!node) return new AVLNode(key);
+
+        if (key < node->key) {
+            node->left = insertNode(node->left, key);
+        } else if (key > node->key) {
+            node->right = insertNode(node->right, key);
+        } else {
+            return node; // Дубликаты пропускаем
+        }
+
+        return balance(node);
+    }
+
+    AVLNode* minValueNode(AVLNode* node) const {
+        AVLNode* current = node;
+        while (current && current->left) {
+            current = current->left;
+        }
+        return current;
+    }
+
+    AVLNode* deleteNode(AVLNode* node, int key) {
+        if (!node) return nullptr;
+
+        if (key < node->key) {
+            node->left = deleteNode(node->left, key);
+        } else if (key > node->key) {
+            node->right = deleteNode(node->right, key);
+        } else {
+            // Узел с 0 или 1 потомком
+            if (!node->left || !node->right) {
+                AVLNode* temp = node->left ? node->left : node->right;
+                delete node;
+                return temp;
+            }
+            // Узел с 2 потомками: берём минимум из правого поддерева
+            AVLNode* temp = minValueNode(node->right);
+            node->key = temp->key;
+            node->right = deleteNode(node->right, temp->key);
+        }
+
+        return balance(node);
+    }
+
+    bool searchNode(AVLNode* node, int key) const {
+        if (!node) return false;
+        if (key == node->key) return true;
+        if (key < node->key) return searchNode(node->left, key);
+        return searchNode(node->right, key);
+    }
+
+    // Подсчёт узлов в диапазоне [low, high] с отсечением лишних веток
+    int countInRangeNode(AVLNode* node, int low, int high) const {
+        if (!node) return 0;
+        if (node->key < low) {
+            return countInRangeNode(node->right, low, high);
+        }
+        if (node->key > high) {
+            return countInRangeNode(node->left, low, high);
+        }
+        return 1 + countInRangeNode(node->left, low, high)
+                 + countInRangeNode(node->right, low, high);
+    }
+
+    void printTreeNode(AVLNode* node, int level) const {
+        if (!node) return;
+        printTreeNode(node->right, level + 1);
+        cout << string(level * 4, ' ') << node->key
+             << " (h=" << node->height << ", bf=" << balanceFactor(node) << ")\n";
+        printTreeNode(node->left, level + 1);
+    }
+
+    void destroy(AVLNode* node) {
+        if (!node) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    AVLTree() : root(nullptr) {}
+    ~AVLTree() { destroy(root); }
+
+    AVLTree(const AVLTree&) = delete;
+    AVLTree& operator=(const AVLTree&) = delete;
+
+    void insert(int key) { root = insertNode(root, key); }
+    void remove(int key) { root = deleteNode(root, key); }
+    bool search(int key) const { return searchNode(root, key); }
+    int countInRange(int low, int high) const {
+        if (low > high) return 0;
+        return countInRangeNode(root, low, high);
+    }
+    void print() const { printTreeNode(root, 0); }
+};
+
+// ==========================================
+// Обычное BST для сравнения производительности (Часть 3)
+// ==========================================
+
+struct BSTNode {
+    int key;
+    BSTNode* left;
+    BSTNode* right;
+    explicit BSTNode(int k) : key(k), left(nullptr), right(nullptr) {}
+};
+
+class BSTree {
+private:
+    BSTNode* root;
+
+    BSTNode* insertNode(BSTNode* node, int key) {
+        if (!node) return new BSTNode(key);
+        if (key < node->key) node->left = insertNode(node->left, key);
+        else if (key > node->key) node->right = insertNode(node->right, key);
+        return node;
+    }
+
+    bool searchNode(BSTNode* node, int key) const {
+        if (!node) return false;
+        if (key == node->key) return true;
+        if (key < node->key) return searchNode(node->left, key);
+        return searchNode(node->right, key);
+    }
+
+    void destroy(BSTNode* node) {
+        if (!node) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    BSTree() : root(nullptr) {}
+    ~BSTree() { destroy(root); }
+
+    void insert(int key) { root = insertNode(root, key); }
+    bool search(int key) const { return searchNode(root, key); }
+};
+
+// ==========================================
+// ЧАСТЬ 2. ПРЕФИКСНОЕ ДЕРЕВО TRIE (Вариант 9)
+// Обязательные: вставка, поиск, поиск по префиксу
+// Доп. задание: экспорт слов в файл
+// ==========================================
+
+class Trie {
+private:
+    static constexpr int ALPHABET_SIZE = 26;
+
+    struct TrieNode {
+        TrieNode* children[ALPHABET_SIZE];
+        bool isEndOfWord;
+
+        TrieNode() : isEndOfWord(false) {
+            for (int i = 0; i < ALPHABET_SIZE; ++i) {
+                children[i] = nullptr;
+            }
+        }
+    };
+
+    TrieNode* root;
+
+    bool isValidChar(char ch, int& index) const {
+        if (ch >= 'a' && ch <= 'z') {
+            index = ch - 'a';
+            return true;
+        }
+        if (ch >= 'A' && ch <= 'Z') {
+            index = ch - 'A';
+            return true;
+        }
+        return false;
+    }
+
+    void collectWords(TrieNode* node, const string& current, vector<string>& out) const {
+        if (!node) return;
+        if (node->isEndOfWord) {
+            out.push_back(current);
+        }
+        for (int i = 0; i < ALPHABET_SIZE; ++i) {
+            if (node->children[i]) {
+                collectWords(node->children[i], current + static_cast<char>('a' + i), out);
+            }
+        }
+    }
+
+    void destroy(TrieNode* node) {
+        if (!node) return;
+        for (int i = 0; i < ALPHABET_SIZE; ++i) {
+            destroy(node->children[i]);
+        }
+        delete node;
+    }
+
+public:
+    Trie() : root(new TrieNode()) {}
+    ~Trie() { destroy(root); }
+
+    Trie(const Trie&) = delete;
+    Trie& operator=(const Trie&) = delete;
+
+    void insert(const string& word) {
+        if (word.empty()) return;
+        TrieNode* current = root;
+        for (char ch : word) {
+            int idx = -1;
+            if (!isValidChar(ch, idx)) continue;
+            if (!current->children[idx]) {
+                current->children[idx] = new TrieNode();
+            }
+            current = current->children[idx];
+        }
+        current->isEndOfWord = true;
+    }
+
+    bool search(const string& word) const {
+        if (word.empty()) return false;
+        TrieNode* current = root;
+        for (char ch : word) {
+            int idx = -1;
+            if (!isValidChar(ch, idx)) return false;
+            if (!current->children[idx]) return false;
+            current = current->children[idx];
+        }
+        return current->isEndOfWord;
+    }
+
+    bool startsWith(const string& prefix) const {
+        if (prefix.empty()) return false;
+        TrieNode* current = root;
+        for (char ch : prefix) {
+            int idx = -1;
+            if (!isValidChar(ch, idx)) return false;
+            if (!current->children[idx]) return false;
+            current = current->children[idx];
+        }
+        return true;
+    }
+
+    vector<string> getWordsByPrefix(const string& prefix) const {
+        vector<string> result;
+        if (prefix.empty()) return result;
+
+        TrieNode* current = root;
+        string normalized;
+        for (char ch : prefix) {
+            int idx = -1;
+            if (!isValidChar(ch, idx)) return result;
+            if (!current->children[idx]) return result;
+            current = current->children[idx];
+            normalized.push_back(static_cast<char>('a' + idx));
+        }
+        collectWords(current, normalized, result);
+        return result;
+    }
+
+    vector<string> getAllWords() const {
+        vector<string> result;
+        collectWords(root, "", result);
+        return result;
+    }
+
+    // Экспорт всех слов в текстовый файл (по одному слову на строку)
+    bool exportToFile(const string& filename) const {
+        ofstream fout(filename);
+        if (!fout.is_open()) {
+            return false;
+        }
+        vector<string> words = getAllWords();
+        for (const string& w : words) {
+            fout << w << '\n';
+        }
+        return fout.good();
+    }
+};
+
+// ==========================================
+// ЧАСТЬ 3. СРАВНИТЕЛЬНЫЙ АНАЛИЗ (N = 1000, 5000, 10000)
+// ==========================================
+
+struct BenchRow {
+    string mode;
+    int n;
+    double bstInsertMs;
+    double avlInsertMs;
+    double bstSearchMs;
+    double avlSearchMs;
+};
+
+BenchRow runTreeBenchmark(const string& mode, const vector<int>& data, const vector<int>& queries) {
+    int n = static_cast<int>(data.size());
+
+    BSTree bst;
+    auto t1 = high_resolution_clock::now();
+    for (int x : data) bst.insert(x);
+    auto t2 = high_resolution_clock::now();
+
+    AVLTree avl;
+    auto t3 = high_resolution_clock::now();
+    for (int x : data) avl.insert(x);
+    auto t4 = high_resolution_clock::now();
+
+    volatile bool foundSink = false;
+    auto t5 = high_resolution_clock::now();
+    for (int q : queries) foundSink = foundSink ^ bst.search(q);
+    auto t6 = high_resolution_clock::now();
+
+    auto t7 = high_resolution_clock::now();
+    for (int q : queries) foundSink = foundSink ^ avl.search(q);
+    auto t8 = high_resolution_clock::now();
+
+    (void)foundSink;
+
+    return {
+        mode,
+        n,
+        duration<double, milli>(t2 - t1).count(),
+        duration<double, milli>(t4 - t3).count(),
+        duration<double, milli>(t6 - t5).count(),
+        duration<double, milli>(t8 - t7).count()
+    };
+}
+
+void runBenchmarkSuite() {
+    cout << "\n=== ЧАСТЬ 3. СРАВНИТЕЛЬНЫЙ АНАЛИЗ BST И AVL ===\n";
+    vector<int> sizes = {1000, 5000, 10000};
+    vector<BenchRow> rows;
+    mt19937 rng(42);
+
+    for (int n : sizes) {
+        vector<int> randData(n);
+        for (int i = 0; i < n; ++i) {
+            randData[i] = i;
+        }
+        shuffle(randData.begin(), randData.end(), rng);
+
+        vector<int> sortedData(n);
+        for (int i = 0; i < n; ++i) {
+            sortedData[i] = i;
+        }
+
+        // 1000 поисковых запросов (смесь существующих и отсутствующих ключей)
+        vector<int> queries(1000);
+        for (int i = 0; i < 1000; ++i) {
+            queries[i] = static_cast<int>(rng() % (n * 2));
+        }
+
+        rows.push_back(runTreeBenchmark("Случайные", randData, queries));
+        rows.push_back(runTreeBenchmark("Отсортир.", sortedData, queries));
+    }
+
+    cout << left
+         << setw(13) << "Данные"
+         << setw(8)  << "N"
+         << setw(15) << "BST вст. (мс)"
+         << setw(15) << "AVL вст. (мс)"
+         << setw(15) << "BST поис (мс)"
+         << setw(15) << "AVL поис (мс)" << "\n";
+    cout << string(81, '-') << "\n";
+
+    for (const auto& r : rows) {
+        cout << left
+             << setw(13) << r.mode
+             << setw(8)  << r.n
+             << setw(15) << fixed << setprecision(3) << r.bstInsertMs
+             << setw(15) << fixed << setprecision(3) << r.avlInsertMs
+             << setw(15) << fixed << setprecision(3) << r.bstSearchMs
+             << setw(15) << fixed << setprecision(3) << r.avlSearchMs << "\n";
+    }
+
+    // Дополнительно замерим Trie для строк аналогичного объёма
+    cout << "\nЗамеры Trie (вставка и поиск N строк по 1000 запросов):\n";
+    for (int n : sizes) {
+        vector<string> words;
+        words.reserve(n);
+        for (int i = 0; i < n; ++i) {
+            words.push_back("key_" + to_string(i));
+        }
+
+        Trie trie;
+        auto s1 = high_resolution_clock::now();
+        for (const auto& w : words) trie.insert(w);
+        auto s2 = high_resolution_clock::now();
+
+        volatile bool ok = false;
+        auto s3 = high_resolution_clock::now();
+        for (int i = 0; i < 1000; ++i) {
+            ok = ok ^ trie.search(words[(i * 7 + 3) % n]);
+        }
+        auto s4 = high_resolution_clock::now();
+        (void)ok;
+
+        cout << "N = " << setw(6) << n
+             << " | Вставка: " << fixed << setprecision(3) << duration<double, milli>(s2 - s1).count() << " мс"
+             << " | Поиск (1000): " << fixed << setprecision(3) << duration<double, milli>(s4 - s3).count() << " мс\n";
+    }
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    // 1. Демонстрация AVL-дерева (Вариант 9)
+    cout << "=== ЧАСТЬ 1. AVL-ДЕРЕВО (ВАРИАНТ 9) ===\n";
+    AVLTree avl;
+    vector<int> keys = {50, 20, 70, 10, 30, 60, 80, 25, 35, 65};
+    for (int k : keys) {
+        avl.insert(k);
+    }
+    cout << "AVL после вставки:\n";
+    avl.print();
+
+    cout << "Поиск 35: " << (avl.search(35) ? "найден" : "не найден") << "\n";
+    cout << "Поиск 99: " << (avl.search(99) ? "найден" : "не найден") << "\n";
+    cout << "Количество узлов в диапазоне [25, 65]: " << avl.countInRange(25, 65) << "\n";
+
+    cout << "\nУдаление ключа 70:\n";
+    avl.remove(70);
+    avl.print();
+    cout << "Количество узлов в диапазоне [25, 65] после удаления 70: "
+         << avl.countInRange(25, 65) << "\n";
+
+    // 2. Демонстрация Trie (Вариант 9)
+    cout << "\n=== ЧАСТЬ 2. ПРЕФИКСНОЕ ДЕРЕВО TRIE (ВАРИАНТ 9) ===\n";
+    Trie trie;
+    for (const string& w : {"apple", "app", "application", "apt", "banana", "band"}) {
+        trie.insert(w);
+    }
+
+    cout << "search(\"app\"): " << (trie.search("app") ? "true" : "false") << "\n";
+    cout << "search(\"appl\"): " << (trie.search("appl") ? "true" : "false") << "\n";
+    cout << "startsWith(\"ap\"): " << (trie.startsWith("ap") ? "true" : "false") << "\n";
+    cout << "startsWith(\"ban\"): " << (trie.startsWith("ban") ? "true" : "false") << "\n";
+
+    cout << "Слова с префиксом \"ap\": ";
+    for (const string& w : trie.getWordsByPrefix("ap")) {
+        cout << w << " ";
+    }
+    cout << "\n";
+
+    const string exportFile = "trie_words_export.txt";
+    if (trie.exportToFile(exportFile)) {
+        cout << "Слова успешно экспортированы в файл \"" << exportFile << "\".\n";
+    } else {
+        cerr << "Ошибка записи в файл \"" << exportFile << "\".\n";
+    }
+
+    // 3. Сравнительный анализ
+    runBenchmarkSuite();
+
+    return 0;
+}
