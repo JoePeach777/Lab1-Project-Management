@@ -1,0 +1,159 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <chrono>
+#include <random>
+#include <iomanip>
+#include <algorithm>
+
+using namespace std;
+using namespace std::chrono;
+
+// Структура Student согласно варианту 9
+struct Student {
+    string name;
+    int group;
+    double gpa; // Средний балл
+
+    // Перегрузка оператора < для удобного сравнения по среднему баллу
+    bool operator<(const Student& other) const {
+        return gpa < other.gpa;
+    }
+
+    // Перегрузка оператора > для удобного сравнения по среднему баллу
+    bool operator>(const Student& other) const {
+        return gpa > other.gpa;
+    }
+};
+
+// Функция восстановления свойства кучи (max-heap) для поддерева с корнем i
+void heapify(vector<Student>& arr, int n, int i) {
+    int largest = i;       // Инициализируем наибольший элемент как корень
+    int left = 2 * i + 1;  // Левый потомок
+    int right = 2 * i + 2; // Правый потомок
+
+    // Если левый потомок больше корня (по среднему баллу)
+    if (left < n && arr[left] > arr[largest]) {
+        largest = left;
+    }
+
+    // Если правый потомок больше, чем самый большой элемент на данный момент
+    if (right < n && arr[right] > arr[largest]) {
+        largest = right;
+    }
+
+    // Если самый большой элемент не корень
+    if (largest != i) {
+        swap(arr[i], arr[largest]);
+        // Рекурсивно преобразуем в двоичную кучу затронутое поддерево
+        heapify(arr, n, largest);
+    }
+}
+
+// Основная функция пирамидальной сортировки (по возрастанию среднего балла)
+void heapSort(vector<Student>& arr) {
+    int n = arr.size();
+
+    // 1. Построение max-heap (перегруппируем массив)
+    for (int i = n / 2 - 1; i >= 0; i--) {
+        heapify(arr, n, i);
+    }
+
+    // 2. Один за другим извлекаем элементы из кучи
+    for (int i = n - 1; i > 0; i--) {
+        // Перемещаем текущий корень (максимум) в конец
+        swap(arr[0], arr[i]);
+
+        // Вызываем heapify на уменьшенной куче
+        heapify(arr, i, 0);
+    }
+}
+
+// Вспомогательная функция для вывода списка студентов
+void printStudents(const vector<Student>& arr) {
+    for (const auto& s : arr) {
+        cout << left << setw(15) << s.name
+            << " | Группа: " << setw(4) << s.group
+            << " | Средний балл: " << fixed << setprecision(2) << s.gpa << endl;
+    }
+}
+
+// Генерация тестового набора студентов для замера производительности
+vector<Student> generateStudents(int count) {
+    vector<Student> list;
+    list.reserve(count);
+    mt19937 gen(42); // Фиксированный seed для воспроизводимости
+    uniform_real_distribution<double> gpaDist(2.0, 5.0);
+    uniform_int_distribution<int> groupDist(101, 110);
+
+    for (int i = 0; i < count; ++i) {
+        list.push_back({
+            "Student_" + to_string(i + 1),
+            groupDist(gen),
+            gpaDist(gen)
+            });
+    }
+    return list;
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    // 1. Демонстрация корректности работы на наглядном примере
+    vector<Student> demoGroup = {
+        {"Иванов А.А.", 201, 4.25},
+        {"Петров Б.В.", 202, 3.50},
+        {"Сидорова Е.М.", 201, 4.95},
+        {"Козлов Д.С.", 203, 3.80},
+        {"Смирнова О.И.", 202, 4.60},
+        {"Новиков К.П.", 203, 3.10}
+    };
+
+    cout << "=== До сортировки ===" << endl;
+    printStudents(demoGroup);
+
+    heapSort(demoGroup);
+
+    cout << "\n=== После пирамидальной сортировки (по возрастанию GPA) ===" << endl;
+    printStudents(demoGroup);
+
+    // 2. Детальный анализ производительности на разных размерах массивов
+    cout << "\n=== Анализ производительности ===" << endl;
+    vector<int> sizes = { 1000, 10000, 50000, 100000 };
+
+    for (int n : sizes) {
+        vector<Student> randomData = generateStudents(n);
+
+        // Копии для разных сценариев (случайный, отсортированный, обратный)
+        vector<Student> sortedData = randomData;
+        heapSort(sortedData);
+
+        vector<Student> reversedData = sortedData;
+        reverse(reversedData.begin(), reversedData.end());
+
+        // Замер на случайных данных
+        auto start = high_resolution_clock::now();
+        heapSort(randomData);
+        auto end = high_resolution_clock::now();
+        long long timeRandom = duration_cast<microseconds>(end - start).count();
+
+        // Замер на уже отсортированных данных
+        start = high_resolution_clock::now();
+        heapSort(sortedData);
+        end = high_resolution_clock::now();
+        long long timeSorted = duration_cast<microseconds>(end - start).count();
+
+        // Замер на обратно отсортированных данных
+        start = high_resolution_clock::now();
+        heapSort(reversedData);
+        end = high_resolution_clock::now();
+        long long timeReversed = duration_cast<microseconds>(end - start).count();
+
+        cout << "N = " << setw(6) << n
+            << " | Случайный: " << setw(6) << timeRandom << " мкс"
+            << " | Отсортированный: " << setw(6) << timeSorted << " мкс"
+            << " | Обратный: " << setw(6) << timeReversed << " мкс" << endl;
+    }
+
+    return 0;
+}
