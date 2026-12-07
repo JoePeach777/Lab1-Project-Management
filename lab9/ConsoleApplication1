@@ -1,0 +1,151 @@
+#include <iostream>
+#include <queue>
+
+using namespace std;
+
+struct Node {
+    int data;
+    Node* left;
+    Node* right;
+
+    explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}
+};
+
+class BinaryTree {
+private:
+    Node* root;
+
+    // Прямой обход (pre-order): Корень -> Левый -> Правый
+    void preOrder(Node* node) const {
+        if (node == nullptr) return;
+        cout << node->data << " ";
+        preOrder(node->left);
+        preOrder(node->right);
+    }
+
+    // Симметричный обход (in-order): Левый -> Корень -> Правый
+    void inOrder(Node* node) const {
+        if (node == nullptr) return;
+        inOrder(node->left);
+        cout << node->data << " ";
+        inOrder(node->right);
+    }
+
+    // Обратный обход (post-order): Левый -> Правый -> Корень
+    void postOrder(Node* node) const {
+        if (node == nullptr) return;
+        postOrder(node->left);
+        postOrder(node->right);
+        cout << node->data << " ";
+    }
+
+    // Проверка на полное бинарное дерево: у каждого узла 0 или 2 потомка
+    bool isFull(Node* node) const {
+        if (node == nullptr) return true; // Пустое дерево тривиально полное
+        if (node->left == nullptr && node->right == nullptr) return true; // Лист
+        if (node->left != nullptr && node->right != nullptr) {
+            return isFull(node->left) && isFull(node->right);
+        }
+        return false; // Ровно один потомок — дерево не полное
+    }
+
+    // Рекурсивное освобождение памяти
+    void destroy(Node* node) {
+        if (node == nullptr) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    BinaryTree() : root(nullptr) {}
+
+    ~BinaryTree() {
+        destroy(root);
+    }
+
+    // Построение тестового дерева из методички
+    void buildSample() {
+        destroy(root);
+        root = new Node(10);
+        root->left = new Node(5);
+        root->right = new Node(15);
+        root->left->left = new Node(3);
+        root->left->right = new Node(7);
+        root->right->right = new Node(20);
+        root->left->right->left = new Node(6);
+        root->right->right->left = new Node(18);
+    }
+
+    // Построение полного бинарного дерева для проверки true
+    void buildFullSample() {
+        destroy(root);
+        root = new Node(1);
+        root->left = new Node(2);
+        root->right = new Node(3);
+        root->left->left = new Node(4);
+        root->left->right = new Node(5);
+    }
+
+    void printPreOrder() const {
+        preOrder(root);
+        cout << "\n";
+    }
+
+    void printInOrder() const {
+        inOrder(root);
+        cout << "\n";
+    }
+
+    void printPostOrder() const {
+        postOrder(root);
+        cout << "\n";
+    }
+
+    // Уровневый обход (level-order) с использованием очереди
+    void printLevelOrder() const {
+        if (root == nullptr) {
+            cout << "(дерево пустое)\n";
+            return;
+        }
+        queue<Node*> q;
+        q.push(root);
+        while (!q.empty()) {
+            Node* current = q.front();
+            q.pop();
+            cout << current->data << " ";
+            if (current->left != nullptr) q.push(current->left);
+            if (current->right != nullptr) q.push(current->right);
+        }
+        cout << "\n";
+    }
+
+    bool isFullTree() const {
+        return isFull(root);
+    }
+};
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+    BinaryTree tree;
+    tree.buildSample();
+
+    cout << "Прямой (pre-order):       ";
+    tree.printPreOrder();
+
+    cout << "Симметричный (in-order):  ";
+    tree.printInOrder();
+
+    cout << "Обратный (post-order):    ";
+    tree.printPostOrder();
+
+    cout << "Уровневый (level-order):  ";
+    tree.printLevelOrder();
+
+    cout << "Полное дерево (sample):   " << (tree.isFullTree() ? "Да" : "Нет") << "\n";
+
+    tree.buildFullSample();
+    cout << "Полное дерево (full):     " << (tree.isFullTree() ? "Да" : "Нет") << "\n";
+
+    return 0;
+}
