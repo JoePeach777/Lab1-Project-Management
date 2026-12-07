@@ -1,0 +1,179 @@
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <iostream>
+#include <vector>
+
+using namespace std;
+
+struct Node {
+    int data;
+    Node* left;
+    Node* right;
+
+    explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}
+};
+
+class RandomBST {
+private:
+    Node* root;
+
+    Node* insert(Node* node, int key) {
+        if (node == nullptr) return new Node(key);
+        if (key < node->data) {
+            node->left = insert(node->left, key);
+        } else if (key > node->data) {
+            node->right = insert(node->right, key);
+        }
+        return node;
+    }
+
+    void inOrder(Node* node) const {
+        if (node == nullptr) return;
+        inOrder(node->left);
+        cout << node->data << " ";
+        inOrder(node->right);
+    }
+
+    int findMin(Node* node) const {
+        while (node->left != nullptr) node = node->left;
+        return node->data;
+    }
+
+    int findMax(Node* node) const {
+        while (node->right != nullptr) node = node->right;
+        return node->data;
+    }
+
+    Node* findMinNode(Node* node) const {
+        while (node->left != nullptr) node = node->left;
+        return node;
+    }
+
+    int height(Node* node) const {
+        if (node == nullptr) return 0;
+        return 1 + max(height(node->left), height(node->right));
+    }
+
+    Node* remove(Node* node, int key, bool& deleted) {
+        if (node == nullptr) return nullptr;
+
+        if (key < node->data) {
+            node->left = remove(node->left, key, deleted);
+        } else if (key > node->data) {
+            node->right = remove(node->right, key, deleted);
+        } else {
+            deleted = true;
+            if (node->left == nullptr && node->right == nullptr) {
+                delete node;
+                return nullptr;
+            }
+            if (node->left == nullptr) {
+                Node* temp = node->right;
+                delete node;
+                return temp;
+            }
+            if (node->right == nullptr) {
+                Node* temp = node->left;
+                delete node;
+                return temp;
+            }
+            Node* succ = findMinNode(node->right);
+            node->data = succ->data;
+            node->right = remove(node->right, succ->data, deleted);
+        }
+        return node;
+    }
+
+    void destroy(Node* node) {
+        if (node == nullptr) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    RandomBST() : root(nullptr) {}
+
+    ~RandomBST() {
+        destroy(root);
+    }
+
+    bool isEmpty() const {
+        return root == nullptr;
+    }
+
+    void insert(int key) {
+        root = insert(root, key);
+    }
+
+    void printSorted() const {
+        if (root == nullptr) {
+            cout << "(дерево пустое)";
+        } else {
+            inOrder(root);
+        }
+        cout << "\n";
+    }
+
+    int minValue() const {
+        return findMin(root);
+    }
+
+    int maxValue() const {
+        return findMax(root);
+    }
+
+    int getHeight() const {
+        return height(root);
+    }
+
+    bool removeKey(int key) {
+        bool deleted = false;
+        root = remove(root, key, deleted);
+        return deleted;
+    }
+};
+
+int main() {
+    srand(static_cast<unsigned int>(time(nullptr)));
+
+    const int N = 20;
+    vector<int> generated;
+    generated.reserve(N);
+
+    RandomBST tree;
+    cout << "Сгенерированные числа (" << N << " шт.): ";
+    for (int i = 0; i < N; ++i) {
+        int val = rand() % 100 + 1; // числа от 1 до 100
+        generated.push_back(val);
+        cout << val << " ";
+        tree.insert(val);
+    }
+    cout << "\n";
+
+    cout << "Симметричный обход (отсортированная последовательность): ";
+    tree.printSorted();
+
+    if (!tree.isEmpty()) {
+        cout << "Минимальный элемент: " << tree.minValue() << "\n";
+        cout << "Максимальный элемент: " << tree.maxValue() << "\n";
+        cout << "Высота дерева: " << tree.getHeight() << "\n";
+    }
+
+    int target = 0;
+    cout << "Введите значение для удаления: ";
+    if (cin >> target) {
+        bool removed = tree.removeKey(target);
+        if (removed) {
+            cout << "Элемент " << target << " удалён.\n";
+        } else {
+            cout << "Элемент " << target << " в дереве не найден.\n";
+        }
+        cout << "Дерево после удаления (in-order): ";
+        tree.printSorted();
+        cout << "Новая высота дерева: " << tree.getHeight() << "\n";
+    }
+
+    return 0;
+}
