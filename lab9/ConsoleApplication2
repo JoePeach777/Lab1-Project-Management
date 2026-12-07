@@ -1,0 +1,166 @@
+#include <iostream>
+#include <vector>
+
+using namespace std;
+
+struct BSTNode {
+    int data;
+    BSTNode* left;
+    BSTNode* right;
+
+    explicit BSTNode(int val) : data(val), left(nullptr), right(nullptr) {}
+};
+
+class BST {
+private:
+    BSTNode* root;
+
+    BSTNode* insert(BSTNode* node, int key) {
+        if (node == nullptr) return new BSTNode(key);
+        if (key < node->data) {
+            node->left = insert(node->left, key);
+        } else if (key > node->data) {
+            node->right = insert(node->right, key);
+        }
+        // Дубликаты игнорируются
+        return node;
+    }
+
+    BSTNode* search(BSTNode* node, int key) const {
+        if (node == nullptr || node->data == key) return node;
+        if (key < node->data) return search(node->left, key);
+        return search(node->right, key);
+    }
+
+    BSTNode* findMin(BSTNode* node) const {
+        while (node != nullptr && node->left != nullptr) {
+            node = node->left;
+        }
+        return node;
+    }
+
+    BSTNode* remove(BSTNode* node, int key) {
+        if (node == nullptr) return nullptr;
+
+        if (key < node->data) {
+            node->left = remove(node->left, key);
+        } else if (key > node->data) {
+            node->right = remove(node->right, key);
+        } else {
+            // Случай 1: узел — лист (0 потомков)
+            if (node->left == nullptr && node->right == nullptr) {
+                delete node;
+                return nullptr;
+            }
+            // Случай 2: один потомок
+            if (node->left == nullptr) {
+                BSTNode* temp = node->right;
+                delete node;
+                return temp;
+            }
+            if (node->right == nullptr) {
+                BSTNode* temp = node->left;
+                delete node;
+                return temp;
+            }
+            // Случай 3: два потомка — заменяем на минимум из правого поддерева
+            BSTNode* minNode = findMin(node->right);
+            node->data = minNode->data;
+            node->right = remove(node->right, minNode->data);
+        }
+        return node;
+    }
+
+    void inOrder(BSTNode* node) const {
+        if (node == nullptr) return;
+        inOrder(node->left);
+        cout << node->data << " ";
+        inOrder(node->right);
+    }
+
+    // Рекурсивное построение сбалансированного BST из отсортированного массива
+    BSTNode* sortedArrayToBST(const vector<int>& arr, int left, int right) {
+        if (left > right) return nullptr;
+        int mid = left + (right - left) / 2;
+        BSTNode* node = new BSTNode(arr[mid]);
+        node->left = sortedArrayToBST(arr, left, mid - 1);
+        node->right = sortedArrayToBST(arr, mid + 1, right);
+        return node;
+    }
+
+    int height(BSTNode* node) const {
+        if (node == nullptr) return 0;
+        int lh = height(node->left);
+        int rh = height(node->right);
+        return 1 + (lh > rh ? lh : rh);
+    }
+
+    void destroy(BSTNode* node) {
+        if (node == nullptr) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    BST() : root(nullptr) {}
+
+    ~BST() {
+        destroy(root);
+    }
+
+    void insert(int key) {
+        root = insert(root, key);
+    }
+
+    bool search(int key) const {
+        return search(root, key) != nullptr;
+    }
+
+    void remove(int key) {
+        root = remove(root, key);
+    }
+
+    void printInOrder() const {
+        inOrder(root);
+        cout << "\n";
+    }
+
+    // Построение сбалансированного BST из отсортированного массива
+    void buildFromSortedArray(const vector<int>& sortedArr) {
+        destroy(root);
+        root = nullptr;
+        if (sortedArr.empty()) return;
+        root = sortedArrayToBST(sortedArr, 0, static_cast<int>(sortedArr.size()) - 1);
+    }
+
+    int getHeight() const {
+        return height(root);
+    }
+};
+
+int main() {
+    BST bst;
+    for (int x : {50, 30, 70, 20, 40, 60, 80}) {
+        bst.insert(x);
+    }
+
+    cout << "BST (in-order): ";
+    bst.printInOrder();
+    cout << "Поиск 40: " << (bst.search(40) ? "найден" : "не найден") << "\n";
+    cout << "Поиск 99: " << (bst.search(99) ? "найден" : "не найден") << "\n";
+
+    bst.remove(30);
+    cout << "После удаления 30: ";
+    bst.printInOrder();
+
+    // Построение сбалансированного BST из отсортированного массива
+    vector<int> sortedNums = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    BST balancedTree;
+    balancedTree.buildFromSortedArray(sortedNums);
+    cout << "Сбалансированное BST из массива (in-order): ";
+    balancedTree.printInOrder();
+    cout << "Высота сбалансированного BST: " << balancedTree.getHeight() << "\n";
+
+    return 0;
+}
