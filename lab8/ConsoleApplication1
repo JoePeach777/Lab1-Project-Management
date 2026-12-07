@@ -1,0 +1,299 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <chrono>
+#include <algorithm>
+#include <random>
+#include <iomanip>
+
+using namespace std;
+using namespace chrono;
+
+
+// ЧАСТЬ 1. Двоичный поиск в циклически сдвинутом отсортированном массиве (int)
+
+int searchRotatedArray(const vector<int>& arr, int target) {
+    if (arr.empty()) return -1;
+
+    int left = 0;
+    int right = static_cast<int>(arr.size()) - 1;
+
+    while (left <= right) {
+        // Безопасное вычисление середины без риска переполнения int
+        int mid = left + (right - left) / 2;
+
+        if (arr[mid] == target) {
+            return mid;
+        }
+
+        // Проверяем, какая из половин отсортирована строго по возрастанию
+        if (arr[left] <= arr[mid]) {
+            // Левая половина [left..mid] отсортирована
+            if (target >= arr[left] && target < arr[mid]) {
+                right = mid - 1; // Искомый элемент в левой половине
+            }
+            else {
+                left = mid + 1;  // Искомый элемент в правой половине
+            }
+        }
+        else {
+            // Правая половина [mid..right] отсортирована
+            if (target > arr[mid] && target <= arr[right]) {
+                left = mid + 1;  // Искомый элемент в правой половине
+            }
+            else {
+                right = mid - 1; // Искомый элемент в левой половине
+            }
+        }
+    }
+    return -1; // Элемент не найден
+}
+
+
+// ЧАСТЬ 2. Хеш-таблица с методом цепочек (ключ: string, значение: string)
+
+class HashTable {
+private:
+    struct Node {
+        string key;
+        string value;
+        Node* next;
+
+        Node(const string& k, const string& v) : key(k), value(v), next(nullptr) {}
+    };
+
+    vector<Node*> table;
+    size_t capacity;
+    size_t count;
+
+    // Полиномиальная хеш-функция для строк (множитель 31 — простое число)
+    size_t hashFunction(const string& key) const {
+        size_t hash = 0;
+        for (unsigned char c : key) {
+            hash = (hash * 31 + c) % capacity;
+        }
+        return hash;
+    }
+
+public:
+    explicit HashTable(size_t cap = 101) : capacity(cap), count(0) {
+        table.resize(capacity, nullptr);
+    }
+
+    // Деструктор освобождает всю выделенную динамическую память (без утечек)
+    ~HashTable() {
+        for (size_t i = 0; i < capacity; ++i) {
+            Node* current = table[i];
+            while (current != nullptr) {
+                Node* nextNode = current->next;
+                delete current;
+                current = nextNode;
+            }
+        }
+    }
+
+    // Запрещаем копирование во избежание двойного освобождения памяти
+    HashTable(const HashTable&) = delete;
+    HashTable& operator=(const HashTable&) = delete;
+
+    // Вставка или обновление значения по ключу
+    void insert(const string& key, const string& value) {
+        size_t index = hashFunction(key);
+        Node* current = table[index];
+
+        // Если ключ уже существует — обновляем значение
+        while (current != nullptr) {
+            if (current->key == key) {
+                current->value = value;
+                return;
+            }
+            current = current->next;
+        }
+
+        // Вставка нового узла в начало цепочки (O(1))
+        Node* newNode = new Node(key, value);
+        newNode->next = table[index];
+        table[index] = newNode;
+        ++count;
+    }
+
+    // Поиск элемента по ключу
+    bool find(const string& key, string& result) const {
+        size_t index = hashFunction(key);
+        Node* current = table[index];
+
+        while (current != nullptr) {
+            if (current->key == key) {
+                result = current->value;
+                return true;
+            }
+            current = current->next;
+        }
+        return false;
+    }
+
+    // Удаление элемента по ключу
+    bool remove(const string& key) {
+        size_t index = hashFunction(key);
+        Node* current = table[index];
+        Node* prev = nullptr;
+
+        while (current != nullptr) {
+            if (current->key == key) {
+                if (prev == nullptr) {
+                    table[index] = current->next;
+                }
+                else {
+                    prev->next = current->next;
+                }
+                delete current;
+                --count;
+                return true;
+            }
+            prev = current;
+            current = current->next;
+        }
+        return false;
+    }
+
+    size_t size() const { return count; }
+
+    // Вывод непустых бакетов для демонстрации работы цепочек
+    void printNonEmpty() const {
+        for (size_t i = 0; i < capacity; ++i) {
+            if (table[i] != nullptr) {
+                cout << "  Бакет [" << i << "]: ";
+                Node* curr = table[i];
+                while (curr != nullptr) {
+                    cout << "{\"" << curr->key << "\": \"" << curr->value << "\"}";
+                    if (curr->next != nullptr) cout << " -> ";
+                    curr = curr->next;
+                }
+                cout << "\n";
+            }
+        }
+    }
+};
+
+
+// ЧАСТЬ 3. Вспомогательный итеративный бинарный поиск для сравнения
+
+int binarySearchIterative(const vector<string>& arr, const string& target) {
+    int left = 0;
+    int right = static_cast<int>(arr.size()) - 1;
+
+    while (left <= right) {
+        int mid = left + (right - left) / 2;
+        if (arr[mid] == target) return mid;
+        if (arr[mid] < target) left = mid + 1;
+        else right = mid - 1;
+    }
+    return -1;
+}
+
+// Получение ближайшего простого числа для размера хеш-таблицы
+size_t nextPrime(size_t n) {
+    auto isPrime = [](size_t x) {
+        if (x < 2) return false;
+        for (size_t i = 2; i * i <= x; ++i)
+            if (x % i == 0) return false;
+        return true;
+        };
+    while (!isPrime(n)) ++n;
+    return n;
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    // --- Демонстрация Части 1 ---
+    cout << "=== ЧАСТЬ 1. Двоичный поиск в циклически сдвинутом массиве ===\n";
+    vector<int> rotated = { 15, 18, 22, 2, 5, 8, 11, 13 };
+    cout << "Массив: [15, 18, 22, 2, 5, 8, 11, 13]\n";
+    cout << "Индекс элемента 5: " << searchRotatedArray(rotated, 5) << "\n";
+    cout << "Индекс элемента 15 (граница): " << searchRotatedArray(rotated, 15) << "\n";
+    cout << "Индекс элемента 13 (граница): " << searchRotatedArray(rotated, 13) << "\n";
+    cout << "Индекс элемента 99 (отсутствует): " << searchRotatedArray(rotated, 99) << "\n\n";
+
+    // --- Демонстрация Части 2 ---
+    cout << "=== ЧАСТЬ 2. Хеш-таблица (метод цепочек, string -> string) ===\n";
+    // Малый размер (5) намеренно выбран для демонстрации коллизий
+    HashTable demoTable(5);
+    demoTable.insert("user_1", "Алексей");
+    demoTable.insert("user_2", "Мария");
+    demoTable.insert("admin", "Дмитрий");
+    demoTable.insert("guest", "Елена");
+    demoTable.insert("moderator", "Иван");
+    demoTable.insert("user_1", "Алексей (обновлён)"); // Проверка обновления
+
+    cout << "Содержимое таблицы (размер = " << demoTable.size() << "):\n";
+    demoTable.printNonEmpty();
+
+    string foundVal;
+    if (demoTable.find("admin", foundVal)) {
+        cout << "Поиск 'admin': найдено -> " << foundVal << "\n";
+    }
+    demoTable.remove("guest");
+    cout << "После удаления 'guest', поиск 'guest': "
+        << (demoTable.find("guest", foundVal) ? "найдено" : "не найдено") << "\n\n";
+
+    // --- Демонстрация Части 3 ---
+    cout << "=== ЧАСТЬ 3. Сравнительный анализ (10 000 поисковых запросов) ===\n";
+    vector<size_t> sizes = { 1000, 10000, 100000 };
+    const int QUERIES_COUNT = 10000;
+    mt19937 rng(42);
+
+    cout << left << setw(12) << "N элементов"
+        << setw(25) << "Бинарный поиск (мкс)"
+        << setw(25) << "Хеш-таблица (мкс)" << "\n";
+    cout << string(62, '-') << "\n";
+
+    for (size_t n : sizes) {
+        vector<string> sortedKeys;
+        sortedKeys.reserve(n);
+
+        // Выбираем простое число ~ 1.3 * N для коэффициента загрузки ~0.75
+        HashTable ht(nextPrime(static_cast<size_t>(n * 1.3)));
+
+        for (size_t i = 0; i < n; ++i) {
+            // Форматируем ключ с ведущими нулями для корректного лексикографического порядка
+            string key = "key_" + to_string(1000000 + i);
+            string val = "val_" + to_string(i);
+            sortedKeys.push_back(key);
+            ht.insert(key, val);
+        }
+
+        // Генерация случайных запросов (80% существующих, 20% отсутствующих)
+        vector<string> queries;
+        queries.reserve(QUERIES_COUNT);
+        uniform_int_distribution<size_t> dist(0, n + n / 4);
+        for (int q = 0; q < QUERIES_COUNT; ++q) {
+            queries.push_back("key_" + to_string(1000000 + dist(rng)));
+        }
+
+        // Замер бинарного поиска
+        volatile int sinkInt = 0;
+        auto startBin = high_resolution_clock::now();
+        for (const auto& q : queries) {
+            sinkInt += binarySearchIterative(sortedKeys, q);
+        }
+        auto endBin = high_resolution_clock::now();
+        long long binTime = duration_cast<microseconds>(endBin - startBin).count();
+
+        // Замер поиска в хеш-таблице
+        string tmpVal;
+        volatile int sinkHash = 0;
+        auto startHash = high_resolution_clock::now();
+        for (const auto& q : queries) {
+            if (ht.find(q, tmpVal)) sinkHash += 1;
+        }
+        auto endHash = high_resolution_clock::now();
+        long long hashTime = duration_cast<microseconds>(endHash - startHash).count();
+
+        cout << left << setw(12) << n
+            << setw(25) << binTime
+            << setw(25) << hashTime << "\n";
+    }
+
+    return 0;
+}
