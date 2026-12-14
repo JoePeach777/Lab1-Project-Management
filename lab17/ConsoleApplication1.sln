@@ -1,0 +1,714 @@
+#include <iostream>
+#include <vector>
+#include <memory>
+#include <string>
+#include <fstream>
+#include <algorithm>
+#include <stdexcept>
+#include <limits>
+#include <windows.h>
+
+// ==========================================
+// 1. БАЗОВЫЙ АБСТРАКТНЫЙ КЛАСС ELECTRONICS
+// ==========================================
+class Electronics {
+protected:
+    std::string brand;
+    std::string model;
+    double price;
+
+public:
+    Electronics() : brand(""), model(""), price(0.0) {}
+
+    Electronics(const std::string& brand, const std::string& model, double price) {
+        setBrand(brand);
+        setModel(model);
+        setPrice(price);
+    }
+
+    virtual ~Electronics() {}
+
+    std::string getBrand() const { return brand; }
+    std::string getModel() const { return model; }
+    double getPrice() const { return price; }
+
+    void setBrand(const std::string& b) {
+        if (b.empty()) {
+            throw std::invalid_argument("Бренд не может быть пустым");
+        }
+        brand = b;
+    }
+
+    void setModel(const std::string& m) {
+        if (m.empty()) {
+            throw std::invalid_argument("Модель не может быть пустой");
+        }
+        model = m;
+    }
+
+    void setPrice(double p) {
+        if (p <= 0 || p > 10000000.0) {
+            throw std::out_of_range("Цена должна быть в диапазоне (0; 10 000 000]");
+        }
+        price = p;
+    }
+
+    virtual int getPerformanceScore() const = 0;
+    virtual std::string getType() const = 0;
+    virtual void printInfo() const = 0;
+
+    virtual bool isFlagship() const {
+        return getPerformanceScore() >= 800 && price >= 80000.0;
+    }
+
+    virtual void saveToFile(std::ofstream& out) const = 0;
+    virtual void loadFromFile(std::ifstream& in) = 0;
+};
+
+// ==========================================
+// 2. ПРОИЗВОДНЫЙ КЛАСС LAPTOP (НОУТБУК)
+// ==========================================
+class Laptop : public Electronics {
+private:
+    std::string cpu;
+    int ramGB;
+    int benchmarkScore;
+
+public:
+    Laptop() : Electronics(), cpu(""), ramGB(0), benchmarkScore(0) {}
+
+    Laptop(const std::string& brand, const std::string& model, double price,
+        const std::string& cpu, int ramGB, int benchmarkScore)
+        : Electronics(brand, model, price) {
+        if (cpu.empty()) throw std::invalid_argument("Процессор не может быть пустым");
+        if (ramGB < 1 || ramGB > 512) throw std::out_of_range("ОЗУ должна быть от 1 до 512 ГБ");
+        if (benchmarkScore < 1 || benchmarkScore > 10000) throw std::out_of_range("Производительность должна быть от 1 до 10000");
+
+        this->cpu = cpu;
+        this->ramGB = ramGB;
+        this->benchmarkScore = benchmarkScore;
+    }
+
+    int getPerformanceScore() const override { return benchmarkScore; }
+    std::string getType() const override { return "Ноутбук"; }
+
+    void printInfo() const override {
+        std::cout << "=== Ноутбук ===" << std::endl;
+        std::cout << "Бренд: " << brand << " | Модель: " << model << std::endl;
+        std::cout << "Цена: " << price << " руб." << std::endl;
+        std::cout << "Процессор: " << cpu << " | ОЗУ: " << ramGB << " ГБ" << std::endl;
+        std::cout << "Производительность: " << benchmarkScore << " баллов";
+        if (isFlagship()) std::cout << " [Флагман]";
+        std::cout << std::endl;
+    }
+
+    void saveToFile(std::ofstream& out) const override {
+        out << "Laptop\n" << brand << "\n" << model << "\n" << price << "\n"
+            << cpu << "\n" << ramGB << "\n" << benchmarkScore << "\n";
+    }
+
+    void loadFromFile(std::ifstream& in) override {
+        std::getline(in, brand);
+        std::getline(in, model);
+        if (!(in >> price)) throw std::runtime_error("Ошибка чтения цены ноутбука");
+        in.ignore();
+        std::getline(in, cpu);
+        if (!(in >> ramGB >> benchmarkScore)) throw std::runtime_error("Ошибка чтения характеристик ноутбука");
+        in.ignore();
+    }
+};
+
+// ==========================================
+// 3. ПРОИЗВОДНЫЙ КЛАСС SMARTPHONE (СМАРТФОН)
+// ==========================================
+class Smartphone : public Electronics {
+private:
+    int cameraMP;
+    int batteryMAh;
+    int benchmarkScore;
+
+public:
+    Smartphone() : Electronics(), cameraMP(0), batteryMAh(0), benchmarkScore(0) {}
+
+    Smartphone(const std::string& brand, const std::string& model, double price,
+        int cameraMP, int batteryMAh, int benchmarkScore)
+        : Electronics(brand, model, price) {
+        if (cameraMP < 1 || cameraMP > 500) throw std::out_of_range("Камера должна быть от 1 до 500 МП");
+        if (batteryMAh < 500 || batteryMAh > 30000) throw std::out_of_range("Батарея должна быть от 500 до 30000 мАч");
+        if (benchmarkScore < 1 || benchmarkScore > 10000) throw std::out_of_range("Производительность должна быть от 1 до 10000");
+
+        this->cameraMP = cameraMP;
+        this->batteryMAh = batteryMAh;
+        this->benchmarkScore = benchmarkScore;
+    }
+
+    int getPerformanceScore() const override { return benchmarkScore; }
+    std::string getType() const override { return "Смартфон"; }
+
+    void printInfo() const override {
+        std::cout << "=== Смартфон ===" << std::endl;
+        std::cout << "Бренд: " << brand << " | Модель: " << model << std::endl;
+        std::cout << "Цена: " << price << " руб." << std::endl;
+        std::cout << "Камера: " << cameraMP << " МП | Батарея: " << batteryMAh << " мАч" << std::endl;
+        std::cout << "Производительность: " << benchmarkScore << " баллов";
+        if (isFlagship()) std::cout << " [Флагман]";
+        std::cout << std::endl;
+    }
+
+    void saveToFile(std::ofstream& out) const override {
+        out << "Smartphone\n" << brand << "\n" << model << "\n" << price << "\n"
+            << cameraMP << "\n" << batteryMAh << "\n" << benchmarkScore << "\n";
+    }
+
+    void loadFromFile(std::ifstream& in) override {
+        std::getline(in, brand);
+        std::getline(in, model);
+        if (!(in >> price >> cameraMP >> batteryMAh >> benchmarkScore)) {
+            throw std::runtime_error("Ошибка чтения характеристик смартфона");
+        }
+        in.ignore();
+    }
+};
+
+// ==========================================
+// 4. ПРОИЗВОДНЫЙ КЛАСС TABLET (ПЛАНШЕТ)
+// ==========================================
+class Tablet : public Electronics {
+private:
+    double screenDiagonal;
+    bool hasStylusSupport;
+    int benchmarkScore;
+
+public:
+    Tablet() : Electronics(), screenDiagonal(0.0), hasStylusSupport(false), benchmarkScore(0) {}
+
+    Tablet(const std::string& brand, const std::string& model, double price,
+        double screenDiagonal, bool hasStylusSupport, int benchmarkScore)
+        : Electronics(brand, model, price) {
+        if (screenDiagonal < 5.0 || screenDiagonal > 20.0) {
+            throw std::out_of_range("Диагональ экрана должна быть от 5.0 до 20.0 дюймов");
+        }
+        if (benchmarkScore < 1 || benchmarkScore > 10000) {
+            throw std::out_of_range("Производительность должна быть от 1 до 10000");
+        }
+
+        this->screenDiagonal = screenDiagonal;
+        this->hasStylusSupport = hasStylusSupport;
+        this->benchmarkScore = benchmarkScore;
+    }
+
+    int getPerformanceScore() const override { return benchmarkScore; }
+    std::string getType() const override { return "Планшет"; }
+
+    void printInfo() const override {
+        std::cout << "=== Планшет ===" << std::endl;
+        std::cout << "Бренд: " << brand << " | Модель: " << model << std::endl;
+        std::cout << "Цена: " << price << " руб." << std::endl;
+        std::cout << "Экран: " << screenDiagonal << " дюймов | Стилус: " << (hasStylusSupport ? "Да" : "Нет") << std::endl;
+        std::cout << "Производительность: " << benchmarkScore << " баллов";
+        if (isFlagship()) std::cout << " [Флагман]";
+        std::cout << std::endl;
+    }
+
+    void saveToFile(std::ofstream& out) const override {
+        out << "Tablet\n" << brand << "\n" << model << "\n" << price << "\n"
+            << screenDiagonal << "\n" << (hasStylusSupport ? 1 : 0) << "\n" << benchmarkScore << "\n";
+    }
+
+    void loadFromFile(std::ifstream& in) override {
+        std::getline(in, brand);
+        std::getline(in, model);
+        int stylusFlag = 0;
+        if (!(in >> price >> screenDiagonal >> stylusFlag >> benchmarkScore)) {
+            throw std::runtime_error("Ошибка чтения характеристик планшета");
+        }
+        hasStylusSupport = (stylusFlag != 0);
+        in.ignore();
+    }
+};
+
+// ==========================================
+// 5. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ВВОДА
+// ==========================================
+template <typename T>
+T readNumberInRange(const std::string& prompt, T minVal, T maxVal) {
+    while (true) {
+        try {
+            std::cout << prompt;
+            T value;
+            if (!(std::cin >> value)) {
+                std::cin.clear();
+                std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                throw std::invalid_argument("Введено не число!");
+            }
+            std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+
+            if (value < minVal || value > maxVal) {
+                throw std::out_of_range("Значение должно быть от " + std::to_string(minVal) + " до " + std::to_string(maxVal));
+            }
+            return value;
+        }
+        catch (const std::invalid_argument& e) {
+            std::cerr << "Ошибка ввода: " << e.what() << " Попробуйте снова.\n";
+        }
+        catch (const std::out_of_range& e) {
+            std::cerr << "Ошибка диапазона: " << e.what() << " Попробуйте снова.\n";
+        }
+    }
+}
+
+std::string readNonEmptyString(const std::string& prompt) {
+    while (true) {
+        try {
+            std::cout << prompt;
+            std::string text;
+            std::getline(std::cin, text);
+            if (text.empty()) {
+                throw std::invalid_argument("Строка не может быть пустой!");
+            }
+            return text;
+        }
+        catch (const std::invalid_argument& e) {
+            std::cerr << "Ошибка: " << e.what() << " Попробуйте снова.\n";
+        }
+    }
+}
+
+// ==========================================
+// 6. КЛАСС-КОНТЕЙНЕР STORE
+// ==========================================
+class Store {
+private:
+    std::vector<std::unique_ptr<Electronics>> devices;
+
+    void ensureNotEmpty() const {
+        if (devices.empty()) {
+            throw std::logic_error("Каталог электроники пуст! Операция невозможна.");
+        }
+    }
+
+public:
+    void addLaptop() {
+        std::string brand = readNonEmptyString("Введите бренд ноутбука: ");
+        std::string model = readNonEmptyString("Введите модель ноутбука: ");
+        double price = readNumberInRange<double>("Введите цену (руб.): ", 1.0, 10000000.0);
+        std::string cpu = readNonEmptyString("Введите процессор: ");
+        int ram = readNumberInRange<int>("Введите объём ОЗУ (1-512 ГБ): ", 1, 512);
+        int score = readNumberInRange<int>("Введите балл производительности (1-10000): ", 1, 10000);
+
+        devices.push_back(std::make_unique<Laptop>(brand, model, price, cpu, ram, score));
+        std::cout << "Ноутбук успешно добавлен!\n";
+    }
+
+    void addSmartphone() {
+        std::string brand = readNonEmptyString("Введите бренд смартфона: ");
+        std::string model = readNonEmptyString("Введите модель смартфона: ");
+        double price = readNumberInRange<double>("Введите цену (руб.): ", 1.0, 10000000.0);
+        int camera = readNumberInRange<int>("Введите разрешение камеры (1-500 МП): ", 1, 500);
+        int battery = readNumberInRange<int>("Введите ёмкость батареи (500-30000 мАч): ", 500, 30000);
+        int score = readNumberInRange<int>("Введите балл производительности (1-10000): ", 1, 10000);
+
+        devices.push_back(std::make_unique<Smartphone>(brand, model, price, camera, battery, score));
+        std::cout << "Смартфон успешно добавлен!\n";
+    }
+
+    void addTablet() {
+        std::string brand = readNonEmptyString("Введите бренд планшета: ");
+        std::string model = readNonEmptyString("Введите модель планшета: ");
+        double price = readNumberInRange<double>("Введите цену (руб.): ", 1.0, 10000000.0);
+        double diag = readNumberInRange<double>("Введите диагональ экрана (5.0-20.0 дюймов): ", 5.0, 20.0);
+        int stylus = readNumberInRange<int>("Поддержка стилуса (1 - Да, 0 - Нет): ", 0, 1);
+        int score = readNumberInRange<int>("Введите балл производительности (1-10000): ", 1, 10000);
+
+        devices.push_back(std::make_unique<Tablet>(brand, model, price, diag, stylus == 1, score));
+        std::cout << "Планшет успешно добавлен!\n";
+    }
+
+    void removeByIndex(int index) {
+        ensureNotEmpty();
+        if (index < 0 || index >= static_cast<int>(devices.size())) {
+            throw std::out_of_range("Индекс " + std::to_string(index) + " вне допустимого диапазона (0-" + std::to_string(devices.size() - 1) + ")");
+        }
+        devices.erase(devices.begin() + index);
+        std::cout << "Устройство удалено.\n";
+    }
+
+    void removeByModel(const std::string& model) {
+        ensureNotEmpty();
+        auto it = std::find_if(devices.begin(), devices.end(),
+            [&model](const std::unique_ptr<Electronics>& item) {
+                return item->getModel() == model;
+            });
+
+        if (it == devices.end()) {
+            throw std::out_of_range("Устройство с моделью '" + model + "' не найдено в каталоге.");
+        }
+        devices.erase(it);
+        std::cout << "Устройство '" << model << "' удалено.\n";
+    }
+
+    void showAll() const {
+        ensureNotEmpty();
+        std::cout << "\n=== КАТАЛОГ ЭЛЕКТРОНИКИ (" << devices.size() << " шт.) ===\n";
+        for (size_t i = 0; i < devices.size(); ++i) {
+            std::cout << "[" << i << "] ";
+            devices[i]->printInfo();
+            std::cout << std::endl;
+        }
+    }
+
+    void showFlagships() const {
+        ensureNotEmpty();
+        std::cout << "\n=== ФЛАГМАНСКИЕ МОДЕЛИ ===\n";
+        bool found = false;
+        for (const auto& item : devices) {
+            if (item->isFlagship()) {
+                item->printInfo();
+                std::cout << std::endl;
+                found = true;
+            }
+        }
+        if (!found) {
+            std::cout << "Флагманские устройства не найдены.\n";
+        }
+    }
+
+    void sortByPrice() {
+        ensureNotEmpty();
+        std::sort(devices.begin(), devices.end(),
+            [](const std::unique_ptr<Electronics>& a, const std::unique_ptr<Electronics>& b) {
+                return a->getPrice() < b->getPrice();
+            });
+        std::cout << "Каталог отсортирован по цене (по возрастанию).\n";
+        showAll();
+    }
+
+    void sortByPerformance() {
+        ensureNotEmpty();
+        std::sort(devices.begin(), devices.end(),
+            [](const std::unique_ptr<Electronics>& a, const std::unique_ptr<Electronics>& b) {
+                return a->getPerformanceScore() > b->getPerformanceScore();
+            });
+        std::cout << "Каталог отсортирован по производительности (по убыванию).\n";
+        showAll();
+    }
+
+    void sortByName() {
+        ensureNotEmpty();
+        std::sort(devices.begin(), devices.end(),
+            [](const std::unique_ptr<Electronics>& a, const std::unique_ptr<Electronics>& b) {
+                if (a->getBrand() != b->getBrand()) {
+                    return a->getBrand() < b->getBrand();
+                }
+                return a->getModel() < b->getModel();
+            });
+        std::cout << "Каталог отсортирован по имени (Бренд + Модель).\n";
+        showAll();
+    }
+
+    void findByBrand(const std::string& brand) const {
+        ensureNotEmpty();
+        bool found = false;
+        for (const auto& item : devices) {
+            if (item->getBrand() == brand) {
+                item->printInfo();
+                std::cout << std::endl;
+                found = true;
+            }
+        }
+        if (!found) {
+            std::cout << "Устройства бренда '" << brand << "' не найдены.\n";
+        }
+    }
+
+    void findByModel(const std::string& model) const {
+        ensureNotEmpty();
+        bool found = false;
+        for (const auto& item : devices) {
+            if (item->getModel() == model) {
+                item->printInfo();
+                std::cout << std::endl;
+                found = true;
+            }
+        }
+        if (!found) {
+            std::cout << "Устройства модели '" << model << "' не найдены.\n";
+        }
+    }
+
+    void findByPriceRange(double minPrice, double maxPrice) const {
+        ensureNotEmpty();
+        if (minPrice > maxPrice) {
+            throw std::out_of_range("Минимальная цена не может превышать максимальную!");
+        }
+
+        bool found = false;
+        for (const auto& item : devices) {
+            double p = item->getPrice();
+            if (p >= minPrice && p <= maxPrice) {
+                item->printInfo();
+                std::cout << std::endl;
+                found = true;
+            }
+        }
+        if (!found) {
+            std::cout << "Устройства в ценовом диапазоне " << minPrice << " - " << maxPrice << " руб. не найдены.\n";
+        }
+    }
+
+    void saveToFile(const std::string& filename) const {
+        std::string currentFilename = filename;
+        while (true) {
+            try {
+                std::ofstream out(currentFilename);
+                if (!out.is_open()) {
+                    throw std::runtime_error("Не удалось открыть файл '" + currentFilename + "' для записи.");
+                }
+
+                out << devices.size() << std::endl;
+                for (const auto& item : devices) {
+                    item->saveToFile(out);
+                }
+
+                if (out.fail()) {
+                    throw std::runtime_error("Ошибка при записи данных в файл '" + currentFilename + "'.");
+                }
+
+                std::cout << "Данные успешно сохранены в файл '" << currentFilename << "'.\n";
+                break;
+            }
+            catch (const std::runtime_error& e) {
+                std::cerr << "Ошибка сохранения: " << e.what() << "\n";
+                std::cout << "Введите другое имя файла (или '0' для отмены): ";
+                std::getline(std::cin, currentFilename);
+                if (currentFilename == "0" || currentFilename.empty()) {
+                    std::cout << "Сохранение отменено.\n";
+                    break;
+                }
+            }
+        }
+    }
+
+    void loadFromFile(const std::string& filename) {
+        try {
+            std::ifstream in(filename);
+            if (!in.is_open()) {
+                throw std::runtime_error("Не удалось открыть файл '" + filename + "' для чтения.");
+            }
+
+            std::vector<std::unique_ptr<Electronics>> tempDevices;
+            int count = 0;
+            if (!(in >> count) || count < 0) {
+                throw std::runtime_error("Некорректный заголовок файла (количество элементов).");
+            }
+            in.ignore();
+
+            for (int i = 0; i < count; ++i) {
+                std::string type;
+                std::getline(in, type);
+
+                std::unique_ptr<Electronics> item;
+                if (type == "Laptop") {
+                    item = std::make_unique<Laptop>();
+                }
+                else if (type == "Smartphone") {
+                    item = std::make_unique<Smartphone>();
+                }
+                else if (type == "Tablet") {
+                    item = std::make_unique<Tablet>();
+                }
+                else {
+                    throw std::runtime_error("Неизвестный тип устройства в файле: '" + type + "'");
+                }
+
+                item->loadFromFile(in);
+                tempDevices.push_back(std::move(item));
+            }
+
+            devices = std::move(tempDevices);
+            std::cout << "Данные успешно загружены из файла '" << filename << "'. Загружено: " << devices.size() << " шт.\n";
+        }
+        catch (const std::runtime_error& e) {
+            std::cerr << "Ошибка загрузки: " << e.what() << "\n";
+            std::cerr << "Программа продолжает работу с текущей (или пустой) коллекцией.\n";
+        }
+    }
+
+    bool isEmpty() const { return devices.empty(); }
+    void clear() { devices.clear(); }
+};
+
+// ==========================================
+// 7. ГЛАВНОЕ МЕНЮ (MAIN)
+// ==========================================
+void showMenu() {
+    std::cout << "\n========================================\n";
+    std::cout << "     МАГАЗИН ЭЛЕКТРОНИКИ (ВАРИАНТ 9)    \n";
+    std::cout << "========================================\n";
+    std::cout << "1.  Добавить ноутбук\n";
+    std::cout << "2.  Добавить смартфон\n";
+    std::cout << "3.  Добавить планшет\n";
+    std::cout << "4.  Показать все устройства\n";
+    std::cout << "5.  Показать флагманские устройства\n";
+    std::cout << "6.  Удалить устройство по индексу\n";
+    std::cout << "7.  Удалить устройство по модели\n";
+    std::cout << "8.  Сортировать по цене\n";
+    std::cout << "9.  Сортировать по производительности\n";
+    std::cout << "10. Сортировать по имени (бренд/модель)\n";
+    std::cout << "11. Найти по бренду\n";
+    std::cout << "12. Найти по модели\n";
+    std::cout << "13. Найти по диапазону цен\n";
+    std::cout << "14. Сохранить в файл\n";
+    std::cout << "15. Загрузить из файла\n";
+    std::cout << "16. Очистить каталог\n";
+    std::cout << "0.  Выход\n";
+    std::cout << "----------------------------------------\n";
+}
+
+int getMenuChoice() {
+    while (true) {
+        try {
+            std::cout << "Выберите действие (0-16): ";
+            int choice;
+            if (!(std::cin >> choice)) {
+                std::cin.clear();
+                std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                throw std::invalid_argument("Введено не число!");
+            }
+            std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+
+            if (choice < 0 || choice > 16) {
+                throw std::out_of_range("Пункт меню должен быть от 0 до 16!");
+            }
+            return choice;
+        }
+        catch (const std::invalid_argument& e) {
+            std::cerr << "Ошибка: " << e.what() << " Попробуйте снова.\n";
+        }
+        catch (const std::out_of_range& e) {
+            std::cerr << "Ошибка: " << e.what() << " Попробуйте снова.\n";
+        }
+    }
+}
+
+int main() {
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+
+    Store store;
+    int choice = -1;
+
+    std::cout << "Добро пожаловать в систему учёта электроники!\n";
+
+    do {
+        showMenu();
+        choice = getMenuChoice();
+
+        try {
+            switch (choice) {
+            case 1: store.addLaptop(); break;
+            case 2: store.addSmartphone(); break;
+            case 3: store.addTablet(); break;
+            case 4: store.showAll(); break;
+            case 5: store.showFlagships(); break;
+            case 6: {
+                if (store.isEmpty()) throw std::logic_error("Каталог пуст, нечего удалять.");
+                std::cout << "Введите индекс устройства: ";
+                int idx;
+                if (!(std::cin >> idx)) {
+                    std::cin.clear();
+                    std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                    throw std::invalid_argument("Индекс должен быть целым числом.");
+                }
+                std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                store.removeByIndex(idx);
+                break;
+            }
+            case 7: {
+                if (store.isEmpty()) throw std::logic_error("Каталог пуст, нечего удалять.");
+                std::string model;
+                std::cout << "Введите название модели для удаления: ";
+                std::getline(std::cin, model);
+                store.removeByModel(model);
+                break;
+            }
+            case 8: store.sortByPrice(); break;
+            case 9: store.sortByPerformance(); break;
+            case 10: store.sortByName(); break;
+            case 11: {
+                if (store.isEmpty()) throw std::logic_error("Каталог пуст, поиск невозможен.");
+                std::string brand;
+                std::cout << "Введите бренд: ";
+                std::getline(std::cin, brand);
+                store.findByBrand(brand);
+                break;
+            }
+            case 12: {
+                if (store.isEmpty()) throw std::logic_error("Каталог пуст, поиск невозможен.");
+                std::string model;
+                std::cout << "Введите модель: ";
+                std::getline(std::cin, model);
+                store.findByModel(model);
+                break;
+            }
+            case 13: {
+                if (store.isEmpty()) throw std::logic_error("Каталог пуст, поиск невозможен.");
+                double minP, maxP;
+                std::cout << "Введите минимальную цену: ";
+                if (!(std::cin >> minP)) {
+                    std::cin.clear();
+                    std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                    throw std::invalid_argument("Цена должна быть числом.");
+                }
+                std::cout << "Введите максимальную цену: ";
+                if (!(std::cin >> maxP)) {
+                    std::cin.clear();
+                    std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                    throw std::invalid_argument("Цена должна быть числом.");
+                }
+                std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
+                store.findByPriceRange(minP, maxP);
+                break;
+            }
+            case 14: {
+                std::string filename;
+                std::cout << "Введите имя файла для сохранения (например, electronics.txt): ";
+                std::getline(std::cin, filename);
+                if (filename.empty()) filename = "electronics.txt";
+                store.saveToFile(filename);
+                break;
+            }
+            case 15: {
+                std::string filename;
+                std::cout << "Введите имя файла для загрузки (например, electronics.txt): ";
+                std::getline(std::cin, filename);
+                if (filename.empty()) filename = "electronics.txt";
+                store.loadFromFile(filename);
+                break;
+            }
+            case 16:
+                store.clear();
+                std::cout << "Каталог очищен.\n";
+                break;
+            case 0:
+                std::cout << "Завершение работы. До свидания!\n";
+                break;
+            }
+        }
+        catch (const std::logic_error& e) {
+            std::cerr << "Логическая ошибка: " << e.what() << "\n";
+        }
+        catch (const std::out_of_range& e) {
+            std::cerr << "Ошибка диапазона: " << e.what() << "\n";
+        }
+        catch (const std::invalid_argument& e) {
+            std::cerr << "Некорректный аргумент: " << e.what() << "\n";
+        }
+        catch (const std::exception& e) {
+            std::cerr << "Ошибка: " << e.what() << "\n";
+        }
+
+    } while (choice != 0);
+
+    return 0;
+}
