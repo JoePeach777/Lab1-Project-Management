@@ -1,0 +1,405 @@
+#include <iostream>
+#include <vector>
+#include <stack>
+#include <queue>
+#include <algorithm>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+using namespace std;
+
+class SparseGraph {
+private:
+    int V;                      // Количество вершин
+    vector<vector<int>> adj;    // Список смежности
+
+    // Проверка корректности индекса вершины
+    bool isValidVertex(int v) const {
+        return v >= 0 && v < V;
+    }
+
+    // Рекурсивная вспомогательная функция для обхода DFS
+    void dfsRecursiveUtil(int v, vector<bool>& visited) const {
+        visited[v] = true;
+        cout << v << " ";
+
+        for (int neighbor : adj[v]) {
+            if (!visited[neighbor]) {
+                dfsRecursiveUtil(neighbor, visited);
+            }
+        }
+    }
+
+    // Рекурсивный поиск наличия пути между current и target
+    bool hasPathDFSUtil(int current, int target, vector<bool>& visited) const {
+        if (current == target) {
+            return true;
+        }
+        visited[current] = true;
+
+        for (int neighbor : adj[current]) {
+            if (!visited[neighbor]) {
+                if (hasPathDFSUtil(neighbor, target, visited)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+public:
+    explicit SparseGraph(int vertices) : V(vertices < 0 ? 0 : vertices) {
+        adj.resize(V);
+    }
+
+    // Проверка на пустой граф
+    bool isEmpty() const {
+        return V == 0;
+    }
+
+    // Проверка наличия ребра (u, v)
+    bool hasEdge(int u, int v) const {
+        if (!isValidVertex(u) || !isValidVertex(v)) {
+            return false;
+        }
+        return find(adj[u].begin(), adj[u].end(), v) != adj[u].end();
+    }
+
+    // Добавление неориентированного ребра (без дубликатов и петель)
+    bool addEdge(int u, int v) {
+        if (isEmpty() || !isValidVertex(u) || !isValidVertex(v) || u == v) {
+            return false;
+        }
+        if (hasEdge(u, v)) {
+            return false;
+        }
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+        return true;
+    }
+
+    // Удаление неориентированного ребра
+    bool removeEdge(int u, int v) {
+        if (isEmpty() || !isValidVertex(u) || !isValidVertex(v) || !hasEdge(u, v)) {
+            return false;
+        }
+        adj[u].erase(remove(adj[u].begin(), adj[u].end(), v), adj[u].end());
+        adj[v].erase(remove(adj[v].begin(), adj[v].end(), u), adj[v].end());
+        return true;
+    }
+
+    // Вывод списка смежности
+    void print() const {
+        if (isEmpty()) {
+            cout << "Граф пуст (0 вершин)." << endl;
+            return;
+        }
+        for (int i = 0; i < V; ++i) {
+            cout << i << ": ";
+            if (adj[i].empty()) {
+                cout << "нет смежных вершин";
+            } else {
+                for (size_t j = 0; j < adj[i].size(); ++j) {
+                    cout << adj[i][j] << (j + 1 < adj[i].size() ? " " : "");
+                }
+            }
+            cout << endl;
+        }
+    }
+
+    // 1. Рекурсивный DFS от стартовой вершины
+    void DFS(int start) const {
+        if (isEmpty()) {
+            cout << "Ошибка: граф пуст." << endl;
+            return;
+        }
+        if (!isValidVertex(start)) {
+            cout << "Ошибка: неверная стартовая вершина " << start << endl;
+            return;
+        }
+
+        vector<bool> visited(V, false);
+        cout << "DFS (рекурсивный, старт " << start << "): ";
+        dfsRecursiveUtil(start, visited);
+        cout << endl;
+    }
+
+    // 2. Итеративный DFS от стартовой вершины
+    void DFSIterative(int start) const {
+        if (isEmpty()) {
+            cout << "Ошибка: граф пуст." << endl;
+            return;
+        }
+        if (!isValidVertex(start)) {
+            cout << "Ошибка: неверная стартовая вершина " << start << endl;
+            return;
+        }
+
+        vector<bool> visited(V, false);
+        stack<int> st;
+
+        st.push(start);
+        visited[start] = true;
+
+        cout << "DFS (итеративный, старт " << start << "): ";
+        while (!st.empty()) {
+            int v = st.top();
+            st.pop();
+            cout << v << " ";
+
+            for (int neighbor : adj[v]) {
+                if (!visited[neighbor]) {
+                    visited[neighbor] = true;
+                    st.push(neighbor);
+                }
+            }
+        }
+        cout << endl;
+    }
+
+    // 3. Обход в ширину (BFS) от стартовой вершины
+    void BFS(int start) const {
+        if (isEmpty()) {
+            cout << "Ошибка: граф пуст." << endl;
+            return;
+        }
+        if (!isValidVertex(start)) {
+            cout << "Ошибка: неверная стартовая вершина " << start << endl;
+            return;
+        }
+
+        vector<bool> visited(V, false);
+        queue<int> q;
+
+        visited[start] = true;
+        q.push(start);
+
+        cout << "BFS (старт " << start << "): ";
+        while (!q.empty()) {
+            int v = q.front();
+            q.pop();
+            cout << v << " ";
+
+            for (int neighbor : adj[v]) {
+                if (!visited[neighbor]) {
+                    visited[neighbor] = true;
+                    q.push(neighbor);
+                }
+            }
+        }
+        cout << endl;
+    }
+
+    // Задача варианта 9 (через DFS): проверка существования пути между start и end
+    bool hasPathDFS(int start, int end) const {
+        if (isEmpty() || !isValidVertex(start) || !isValidVertex(end)) {
+            return false;
+        }
+        vector<bool> visited(V, false);
+        return hasPathDFSUtil(start, end, visited);
+    }
+
+    // Задача варианта 9 (через BFS): проверка существования пути между start и end
+    bool hasPathBFS(int start, int end) const {
+        if (isEmpty() || !isValidVertex(start) || !isValidVertex(end)) {
+            return false;
+        }
+        if (start == end) {
+            return true;
+        }
+
+        vector<bool> visited(V, false);
+        queue<int> q;
+
+        visited[start] = true;
+        q.push(start);
+
+        while (!q.empty()) {
+            int v = q.front();
+            q.pop();
+
+            for (int neighbor : adj[v]) {
+                if (neighbor == end) {
+                    return true;
+                }
+                if (!visited[neighbor]) {
+                    visited[neighbor] = true;
+                    q.push(neighbor);
+                }
+            }
+        }
+        return false;
+    }
+
+    // Поиск всех компонент связности (через DFS)
+    vector<vector<int>> getConnectedComponents() const {
+        vector<vector<int>> components;
+        if (isEmpty()) {
+            return components;
+        }
+
+        vector<bool> visited(V, false);
+        for (int i = 0; i < V; ++i) {
+            if (!visited[i]) {
+                vector<int> component;
+                stack<int> st;
+                st.push(i);
+                visited[i] = true;
+
+                while (!st.empty()) {
+                    int v = st.top();
+                    st.pop();
+                    component.push_back(v);
+
+                    for (int neighbor : adj[v]) {
+                        if (!visited[neighbor]) {
+                            visited[neighbor] = true;
+                            st.push(neighbor);
+                        }
+                    }
+                }
+                sort(component.begin(), component.end());
+                components.push_back(component);
+            }
+        }
+        return components;
+    }
+
+    void printComponents() const {
+        if (isEmpty()) {
+            cout << "Граф пуст: компонент связности 0." << endl;
+            return;
+        }
+        vector<vector<int>> components = getConnectedComponents();
+        cout << "Количество компонент связности: " << components.size() << endl;
+        for (size_t i = 0; i < components.size(); ++i) {
+            cout << "  Компонента " << i + 1 << ": ";
+            for (size_t j = 0; j < components[i].size(); ++j) {
+                cout << components[i][j] << (j + 1 < components[i].size() ? " " : "");
+            }
+            cout << endl;
+        }
+    }
+
+    // Поиск кратчайшего пути в невзвешенном графе (BFS)
+    vector<int> shortestPath(int start, int end) const {
+        vector<int> path;
+        if (isEmpty() || !isValidVertex(start) || !isValidVertex(end)) {
+            return path;
+        }
+
+        vector<int> dist(V, -1);
+        vector<int> prev(V, -1);
+        queue<int> q;
+
+        dist[start] = 0;
+        q.push(start);
+
+        while (!q.empty()) {
+            int v = q.front();
+            q.pop();
+
+            if (v == end) {
+                break;
+            }
+
+            for (int neighbor : adj[v]) {
+                if (dist[neighbor] == -1) {
+                    dist[neighbor] = dist[v] + 1;
+                    prev[neighbor] = v;
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        if (dist[end] == -1) {
+            return path; // Путь не найден
+        }
+
+        for (int curr = end; curr != -1; curr = prev[curr]) {
+            path.push_back(curr);
+        }
+        reverse(path.begin(), path.end());
+        return path;
+    }
+
+    void printShortestPath(int start, int end) const {
+        if (isEmpty() || !isValidVertex(start) || !isValidVertex(end)) {
+            cout << "Ошибка: некорректные вершины или пустой граф." << endl;
+            return;
+        }
+
+        vector<int> path = shortestPath(start, end);
+        if (path.empty()) {
+            cout << "Кратчайший путь от " << start << " до " << end << ": не существует" << endl;
+            return;
+        }
+
+        cout << "Кратчайший путь от " << start << " до " << end << ": ";
+        for (size_t i = 0; i < path.size(); ++i) {
+            cout << path[i] << (i + 1 < path.size() ? " -> " : "");
+        }
+        cout << " (длина: " << path.size() - 1 << ")" << endl;
+    }
+};
+
+int main() {
+#ifdef _WIN32
+    SetConsoleOutputCP(65001);
+#endif
+    setlocale(LC_ALL, "Russian");
+
+    // Создаём разреженный неориентированный граф из примера в Части 3 (7 вершин, 5 рёбер):
+    // Компонента 1: 0 - 1 - 2 - 3
+    // Компонента 2: 5 - 4 - 6
+    SparseGraph g(7);
+    g.addEdge(0, 1);
+    g.addEdge(1, 2);
+    g.addEdge(2, 3);
+    g.addEdge(5, 4);
+    g.addEdge(4, 6);
+
+    cout << "=== 1. Список смежности разреженного графа ===" << endl;
+    g.print();
+
+    cout << "\n=== 2. Обходы графа (DFS и BFS) ===" << endl;
+    g.DFS(0);
+    g.DFSIterative(0);
+    g.BFS(0);
+    g.DFS(4);
+    g.BFS(4);
+
+    cout << "\n=== 3. Поиск компонент связности ===" << endl;
+    g.printComponents();
+
+    cout << "\n=== 4. Задача варианта 9: проверка существования пути ===" << endl;
+    cout << "Путь между 0 и 3: DFS -> " << (g.hasPathDFS(0, 3) ? "есть" : "нет")
+         << ", BFS -> " << (g.hasPathBFS(0, 3) ? "есть" : "нет") << endl;
+    cout << "Путь между 0 и 6: DFS -> " << (g.hasPathDFS(0, 6) ? "есть" : "нет")
+         << ", BFS -> " << (g.hasPathBFS(0, 6) ? "есть" : "нет") << endl;
+
+    cout << "\n=== 5. Кратчайшие пути (BFS) ===" << endl;
+    g.printShortestPath(0, 3);
+    g.printShortestPath(5, 6);
+    g.printShortestPath(0, 6);
+
+    cout << "\n=== 6. Добавление и удаление ребра (3, 4) ===" << endl;
+    g.addEdge(3, 4);
+    cout << "После добавления ребра (3, 4):" << endl;
+    g.printComponents();
+    cout << "Путь между 0 и 6: " << (g.hasPathBFS(0, 6) ? "есть" : "нет") << endl;
+    g.printShortestPath(0, 6);
+
+    g.removeEdge(3, 4);
+    cout << "\nПосле удаления ребра (3, 4):" << endl;
+    g.printComponents();
+
+    cout << "\n=== 7. Проверка пустого графа ===" << endl;
+    SparseGraph emptyGraph(0);
+    emptyGraph.print();
+    emptyGraph.DFS(0);
+
+    return 0;
+}
