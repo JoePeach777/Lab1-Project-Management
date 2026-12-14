@@ -1,0 +1,437 @@
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <chrono>
+#include <random>
+#include <iomanip>
+#include <string>
+
+using namespace std;
+
+const int INF = 1000000000; // Целочисленная бесконечность (без предупреждения C4244)
+
+class Graph {
+private:
+    int V;
+    bool directed;
+    vector<vector<int>> adj;
+
+public:
+    Graph(int vertices, bool isDirected = false) : V(vertices), directed(isDirected) {
+        adj.assign(V, vector<int>(V, 0));
+    }
+
+    // Добавление ребра
+    void addEdge(int u, int v, int weight) {
+        if (u < 0 || u >= V || v < 0 || v >= V || u == v) return;
+        adj[u][v] = weight;
+        if (!directed) {
+            adj[v][u] = weight;
+        }
+    }
+
+    int getVerticesCount() const {
+        return V;
+    }
+
+    // ЧАСТЬ 1 (Вариант 9): Алгоритм Дейкстры O(V^2) без priority_queue
+    // Поиск кратчайшего пути между двумя вершинами start и end
+    pair<int, vector<int>> dijkstraBetween(int start, int end) const {
+        vector<int> dist(V, INF);
+        vector<int> prev(V, -1);
+        vector<bool> visited(V, false);
+
+        dist[start] = 0;
+
+        for (int i = 0; i < V; ++i) {
+            // Линейный поиск непосещённой вершины с минимальным расстоянием -> O(V)
+            int u = -1;
+            for (int j = 0; j < V; ++j) {
+                if (!visited[j] && (u == -1 || dist[j] < dist[u])) {
+                    u = j;
+                }
+            }
+
+            // Если оставшиеся вершины недостижимы или целевая вершина уже обработана
+            if (u == -1 || dist[u] == INF || u == end) {
+                break;
+            }
+
+            visited[u] = true;
+
+            // Релаксация всех смежных рёбер
+            for (int v = 0; v < V; ++v) {
+                if (adj[u][v] != 0 && !visited[v]) {
+                    if (dist[u] + adj[u][v] < dist[v]) {
+                        dist[v] = dist[u] + adj[u][v];
+                        prev[v] = u;
+                    }
+                }
+            }
+        }
+
+        // Если конечная вершина недостижима
+        if (dist[end] == INF) {
+            return { INF, {} };
+        }
+
+        // Восстановление пути от end к start
+        vector<int> path;
+        for (int curr = end; curr != -1; curr = prev[curr]) {
+            path.push_back(curr);
+        }
+        reverse(path.begin(), path.end());
+
+        return { dist[end], path };
+    }
+
+    // Полный проход Дейкстры O(V^2) от одной вершины до всех (для Части 3)
+    vector<int> dijkstraAll(int start) const {
+        vector<int> dist(V, INF);
+        vector<bool> visited(V, false);
+        dist[start] = 0;
+
+        for (int i = 0; i < V - 1; ++i) {
+            int u = -1;
+            for (int j = 0; j < V; ++j) {
+                if (!visited[j] && (u == -1 || dist[j] < dist[u])) {
+                    u = j;
+                }
+            }
+            if (u == -1 || dist[u] == INF) break;
+            visited[u] = true;
+
+            for (int v = 0; v < V; ++v) {
+                if (adj[u][v] != 0 && !visited[v]) {
+                    if (dist[u] + adj[u][v] < dist[v]) {
+                        dist[v] = dist[u] + adj[u][v];
+                    }
+                }
+            }
+        }
+        return dist;
+    }
+
+    // ЧАСТЬ 2 (Вариант 9): Алгоритм Флойда-Уоршелла для неориентированного графа
+    // С восстановлением путей, проверкой отрицательных циклов и поиском центра
+
+    pair<vector<vector<int>>, vector<vector<int>>> floydWarshallWithPath() const {
+        vector<vector<int>> dist(V, vector<int>(V, INF));
+        vector<vector<int>> next(V, vector<int>(V, -1));
+
+        for (int i = 0; i < V; ++i) {
+            dist[i][i] = 0;
+            for (int j = 0; j < V; ++j) {
+                if (adj[i][j] != 0) {
+                    dist[i][j] = adj[i][j];
+                    next[i][j] = j;
+                }
+            }
+        }
+
+        // Основной цикл динамического программирования -> O(V^3)
+        for (int k = 0; k < V; ++k) {
+            for (int i = 0; i < V; ++i) {
+                for (int j = 0; j < V; ++j) {
+                    if (dist[i][k] != INF && dist[k][j] != INF) {
+                        if (dist[i][k] + dist[k][j] < dist[i][j]) {
+                            dist[i][j] = dist[i][k] + dist[k][j];
+                            next[i][j] = next[i][k];
+                        }
+                    }
+                }
+            }
+        }
+
+        return { dist, next };
+    }
+
+    // Проверка на наличие отрицательных циклов
+    bool hasNegativeCycle(const vector<vector<int>>& dist) const {
+        for (int i = 0; i < V; ++i) {
+            if (dist[i][i] < 0) return true;
+        }
+        return false;
+    }
+
+    // Восстановление пути между u и v по матрице next
+    vector<int> getPathFloyd(int u, int v, const vector<vector<int>>& next) const {
+        if (next[u][v] == -1) return {};
+        vector<int> path = { u };
+        while (u != v) {
+            u = next[u][v];
+            path.push_back(u);
+        }
+        return path;
+    }
+
+    // Дополнительное задание (Вариант 9): Нахождение центра графа
+    void findGraphCenter() const {
+        pair<vector<vector<int>>, vector<vector<int>>> fwData = floydWarshallWithPath();
+        const vector<vector<int>>& dist = fwData.first;
+        const vector<vector<int>>& next = fwData.second;
+
+        if (hasNegativeCycle(dist)) {
+            cout << "Обнаружен цикл отрицательного веса! Центр графа не определён.\n";
+            return;
+        }
+
+        cout << "Матрица кратчайших расстояний (Флойд-Уоршелл):\n    ";
+        for (int j = 0; j < V; ++j) cout << setw(4) << j;
+        cout << "\n    " << string(V * 4, '-') << "\n";
+
+        for (int i = 0; i < V; ++i) {
+            cout << setw(2) << i << " |";
+            for (int j = 0; j < V; ++j) {
+                if (dist[i][j] == INF) cout << setw(4) << "INF";
+                else cout << setw(4) << dist[i][j];
+            }
+            cout << "\n";
+        }
+
+        // Вычисление эксцентриситета e(v) = max_u dist(v, u) для каждой вершины
+        vector<int> eccentricity(V, 0);
+        int radius = INF;
+        int diameter = 0;
+
+        cout << "\nЭксцентриситеты вершин:\n";
+        for (int i = 0; i < V; ++i) {
+            int maxDist = 0;
+            for (int j = 0; j < V; ++j) {
+                if (dist[i][j] == INF) {
+                    maxDist = INF;
+                    break;
+                }
+                if (dist[i][j] > maxDist) {
+                    maxDist = dist[i][j];
+                }
+            }
+            eccentricity[i] = maxDist;
+            cout << "  Вершина " << i << ": e(" << i << ") = "
+                << (maxDist == INF ? "INF" : to_string(maxDist)) << "\n";
+
+            if (maxDist < radius) radius = maxDist;
+            if (maxDist != INF && maxDist > diameter) diameter = maxDist;
+        }
+
+        if (radius == INF) {
+            cout << "\nГраф несвязный (радиус = INF). Конечный центр графа отсутствует.\n";
+            return;
+        }
+
+        // Центр графа — множество вершин с эксцентриситетом, равным радиусу
+        vector<int> center;
+        for (int i = 0; i < V; ++i) {
+            if (eccentricity[i] == radius) {
+                center.push_back(i);
+            }
+        }
+
+        cout << "\nРадиус графа R = " << radius << "\n";
+        cout << "Диаметр графа D = " << diameter << "\n";
+        cout << "Центр графа (вершины с минимальным эксцентриситетом): { ";
+        for (size_t i = 0; i < center.size(); ++i) {
+            cout << center[i] << (i + 1 < center.size() ? ", " : " ");
+        }
+        cout << "}\n";
+
+        // Пример восстановления пути через Флойда-Уоршелла
+        cout << "\nПримеры восстановленных путей:\n";
+        for (int c : center) {
+            for (int target = 0; target < V; ++target) {
+                if (c != target) {
+                    vector<int> path = getPathFloyd(c, target, next);
+                    cout << "  " << c << " -> " << target << " (вес " << dist[c][target] << "): ";
+                    for (size_t k = 0; k < path.size(); ++k) {
+                        cout << path[k] << (k + 1 < path.size() ? " -> " : "");
+                    }
+                    cout << "\n";
+                }
+            }
+        }
+    }
+};
+
+// Генерация случайного связного взвешенного графа
+Graph generateRandomGraph(int V, bool directed, double density, mt19937& gen) {
+    Graph g(V, directed);
+    uniform_int_distribution<int> weightDist(1, 20);
+    uniform_real_distribution<double> probDist(0.0, 1.0);
+
+    // Гарантируем базовую связность цепочкой 0 - 1 - ... - (V-1)
+    for (int i = 0; i < V - 1; ++i) {
+        g.addEdge(i, i + 1, weightDist(gen));
+    }
+
+    // Добавляем случайные рёбра согласно плотности
+    for (int i = 0; i < V; ++i) {
+        int jStart = directed ? 0 : i + 1;
+        for (int j = jStart; j < V; ++j) {
+            if (i != j && probDist(gen) < density) {
+                g.addEdge(i, j, weightDist(gen));
+            }
+        }
+    }
+    return g;
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+
+    // ДЕМОНСТРАЦИЯ ЧАСТИ 1: Дейкстра O(V^2) между двумя вершинами
+
+    cout << "=================================================================\n";
+    cout << "ЧАСТЬ 1. Алгоритм Дейкстры O(V^2): поиск пути между двумя вершинами\n";
+    cout << "=================================================================\n";
+
+    Graph g1(6, true); // Ориентированный взвешенный граф (вершина 5 изолирована для теста)
+    g1.addEdge(0, 1, 4);
+    g1.addEdge(0, 2, 2);
+    g1.addEdge(2, 1, 1);
+    g1.addEdge(1, 3, 5);
+    g1.addEdge(2, 3, 8);
+    g1.addEdge(2, 4, 10);
+    g1.addEdge(3, 4, 2);
+
+    int startNode = 0, endNode = 4;
+    pair<int, vector<int>> res1 = g1.dijkstraBetween(startNode, endNode);
+    int dist1 = res1.first;
+    const vector<int>& path1 = res1.second;
+
+    cout << "Поиск пути из вершины " << startNode << " в вершину " << endNode << ":\n";
+    if (dist1 == INF) {
+        cout << "  Вершина недостижима.\n";
+    }
+    else {
+        cout << "  Кратчайшее расстояние: " << dist1 << "\n";
+        cout << "  Восстановленный путь:  ";
+        for (size_t i = 0; i < path1.size(); ++i) {
+            cout << path1[i] << (i + 1 < path1.size() ? " -> " : "\n");
+        }
+    }
+
+    // Проверка обработки недостижимой вершины
+    pair<int, vector<int>> resUnreach = g1.dijkstraBetween(0, 5);
+    int distUnreach = resUnreach.first;
+    cout << "Поиск пути из вершины 0 в вершину 5:\n";
+    cout << "  Результат: " << (distUnreach == INF ? "вершина недостижима (INF)" : to_string(distUnreach)) << "\n\n";
+
+
+    // ДЕМОНСТРАЦИЯ ЧАСТИ 2: Флойд-Уоршелл (неориентированный граф + центр)
+
+    cout << "=================================================================\n";
+    cout << "ЧАСТЬ 2. Алгоритм Флойда-Уоршелла: нахождение центра графа\n";
+    cout << "=================================================================\n";
+
+    Graph g2(5, false); // Неориентированный граф
+    g2.addEdge(0, 1, 2);
+    g2.addEdge(0, 2, 4);
+    g2.addEdge(1, 2, 1);
+    g2.addEdge(1, 3, 7);
+    g2.addEdge(2, 3, 3);
+    g2.addEdge(3, 4, 2);
+
+    g2.findGraphCenter();
+    cout << "\n";
+
+
+    // ДЕМОНСТРАЦИЯ ЧАСТИ 3: Сравнительный анализ и замеры времени
+
+    cout << "=================================================================\n";
+    cout << "ЧАСТЬ 3. Сравнительный анализ алгоритмов\n";
+    cout << "=================================================================\n";
+
+    mt19937 gen(42); // Фиксированный seed для воспроизводимости результатов
+    int V20 = 20;
+    Graph gRand20 = generateRandomGraph(V20, false, 0.35, gen);
+
+    uniform_int_distribution<int> vertexDist(0, V20 - 1);
+    int randStart = vertexDist(gen);
+
+    vector<int> dijkstraRes = gRand20.dijkstraAll(randStart);
+    pair<vector<vector<int>>, vector<vector<int>>> fwRand = gRand20.floydWarshallWithPath();
+    const vector<vector<int>>& fwRes = fwRand.first;
+
+    bool allMatch = true;
+    cout << "1. Сверка расстояний для графа на V = 20 вершин (старт = " << randStart << "):\n";
+    for (int v = 0; v < V20; ++v) {
+        if (dijkstraRes[v] != fwRes[randStart][v]) {
+            allMatch = false;
+            cout << "  Расхождение для вершины " << v << ": Дейкстра = "
+                << dijkstraRes[v] << ", Флойд-Уоршелл = " << fwRes[randStart][v] << "\n";
+        }
+    }
+    if (allMatch) {
+        cout << "  [OK] Все 20 расстояний от вершины " << randStart
+            << " полностью совпадают между обоими алгоритмами.\n";
+        cout << "  Пример первых 8 расстояний: ";
+        for (int v = 0; v < 8; ++v) {
+            cout << v << ":" << dijkstraRes[v] << " ";
+        }
+        cout << "...\n\n";
+    }
+
+    // Замер времени выполнения для V = 10, 20, 50, 100
+    vector<int> sizes = { 10, 20, 50, 100 };
+    vector<double> timeDijkstraUs;
+    vector<double> timeFloydUs;
+    volatile int sink = 0; // Предотвращает оптимизацию холостых циклов компилятором
+
+    cout << "2. Замеры среднего времени выполнения (в микросекундах, мкс):\n";
+    cout << "+-------+-------------------+-----------------------+-------------------+\n";
+    cout << "|   V   | Дейкстра O(V^2)   | Флойд-Уоршелл O(V^3)  | Отношение FW / D  |\n";
+    cout << "+-------+-------------------+-----------------------+-------------------+\n";
+
+    for (int n : sizes) {
+        Graph testGraph = generateRandomGraph(n, false, 0.4, gen);
+        int iterations = (n <= 50) ? 2000 : 300;
+
+        // Замер Дейкстры (от одной вершины)
+        auto t1 = chrono::high_resolution_clock::now();
+        for (int it = 0; it < iterations; ++it) {
+            vector<int> d = testGraph.dijkstraAll(0);
+            sink += d[n - 1];
+        }
+        auto t2 = chrono::high_resolution_clock::now();
+        double avgD = chrono::duration<double, micro>(t2 - t1).count() / iterations;
+
+        // Замер Флойда-Уоршелла (между всеми парами)
+        auto t3 = chrono::high_resolution_clock::now();
+        for (int it = 0; it < iterations; ++it) {
+            pair<vector<vector<int>>, vector<vector<int>>> fw = testGraph.floydWarshallWithPath();
+            sink += fw.first[0][n - 1];
+        }
+        auto t4 = chrono::high_resolution_clock::now();
+        double avgFW = chrono::duration<double, micro>(t4 - t3).count() / iterations;
+
+        timeDijkstraUs.push_back(avgD);
+        timeFloydUs.push_back(avgFW);
+
+        cout << "| " << setw(5) << n << " | "
+            << setw(13) << fixed << setprecision(2) << avgD << " мкс | "
+            << setw(17) << fixed << setprecision(2) << avgFW << " мкс | "
+            << setw(16) << fixed << setprecision(2) << (avgFW / avgD) << "x |\n";
+    }
+    cout << "+-------+-------------------+-----------------------+-------------------+\n\n";
+
+    // Текстовая визуализация графика зависимости времени от V в консоли
+    cout << "3. График зависимости времени выполнения от числа вершин V (ASCII):\n";
+    double maxTime = *max_element(timeFloydUs.begin(), timeFloydUs.end());
+    int maxBarWidth = 45;
+
+    for (size_t i = 0; i < sizes.size(); ++i) {
+        int barD = static_cast<int>((timeDijkstraUs[i] / maxTime) * maxBarWidth);
+        if (barD < 1) barD = 1;
+
+        int barFW = static_cast<int>((timeFloydUs[i] / maxTime) * maxBarWidth);
+        if (barFW < 1) barFW = 1;
+
+        cout << "V = " << setw(3) << sizes[i] << " | Дейкстра : "
+            << string(barD, '#') << " (" << fixed << setprecision(1) << timeDijkstraUs[i] << " мкс)\n";
+        cout << "        | Флойд-У. : "
+            << string(barFW, '=') << " (" << fixed << setprecision(1) << timeFloydUs[i] << " мкс)\n";
+    }
+
+    return 0;
+}
