@@ -1,0 +1,344 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <chrono>
+#include <iomanip>
+#include <unordered_map>
+
+using namespace std;
+using namespace std::chrono;
+
+
+// ЧАСТЬ 1. ЗАДАЧА О РЮКЗАКЕ (0/1 KNAPSACK) — ВСЕ ТРИ ПОДХОДА И СРАВНЕНИЕ
+
+
+// 1.1. Рекурсивный подход с мемоизацией (Top-Down)
+int knapsackMemoHelper(int i, int w, const vector<int>& weights, const vector<int>& values, vector<vector<int>>& memo) {
+    if (i < 0 || w == 0) {
+        return 0;
+    }
+    if (memo[i][w] != -1) {
+        return memo[i][w];
+    }
+    if (weights[i] > w) {
+        memo[i][w] = knapsackMemoHelper(i - 1, w, weights, values, memo);
+    }
+    else {
+        int excludeItem = knapsackMemoHelper(i - 1, w, weights, values, memo);
+        int includeItem = knapsackMemoHelper(i - 1, w - weights[i], weights, values, memo) + values[i];
+        memo[i][w] = max(excludeItem, includeItem);
+    }
+    return memo[i][w];
+}
+
+int knapsackMemo(int W, const vector<int>& weights, const vector<int>& values) {
+    int n = static_cast<int>(weights.size());
+    if (n == 0 || W <= 0) return 0;
+    vector<vector<int>> memo(n, vector<int>(W + 1, -1));
+    return knapsackMemoHelper(n - 1, W, weights, values, memo);
+}
+
+// 1.2. Табличный метод (Bottom-Up, 2D таблица) с возвратом таблицы для восстановления и вывода
+int knapsackTable2D(int W, const vector<int>& weights, const vector<int>& values, vector<vector<int>>& dp) {
+    int n = static_cast<int>(weights.size());
+    dp.assign(n + 1, vector<int>(W + 1, 0));
+
+    for (int i = 1; i <= n; ++i) {
+        for (int w = 1; w <= W; ++w) {
+            if (weights[i - 1] > w) {
+                dp[i][w] = dp[i - 1][w];
+            }
+            else {
+                dp[i][w] = max(dp[i - 1][w], dp[i - 1][w - weights[i - 1]] + values[i - 1]);
+            }
+        }
+    }
+    return dp[n][W];
+}
+
+// 1.3. Оптимизированный табличный метод (Bottom-Up, 1D массив)
+int knapsackOptimized1D(int W, const vector<int>& weights, const vector<int>& values) {
+    int n = static_cast<int>(weights.size());
+    vector<int> dp(W + 1, 0);
+
+    for (int i = 0; i < n; ++i) {
+        // Обратный проход по весам гарантирует, что каждый предмет используется не более 1 раза
+        for (int w = W; w >= weights[i]; --w) {
+            dp[w] = max(dp[w], dp[w - weights[i]] + values[i]);
+        }
+    }
+    return dp[W];
+}
+
+// Восстановление выбранных предметов по 2D таблице ДП
+vector<int> recoverKnapsackItems(int W, const vector<int>& weights, const vector<vector<int>>& dp) {
+    vector<int> selected;
+    int n = static_cast<int>(weights.size());
+    int w = W;
+
+    for (int i = n; i > 0; --i) {
+        if (dp[i][w] != dp[i - 1][w]) {
+            selected.push_back(i - 1); // Предмет с индексом i-1 был взят
+            w -= weights[i - 1];
+        }
+    }
+    reverse(selected.begin(), selected.end());
+    return selected;
+}
+
+// Вывод 2D таблицы ДП для рюкзака
+void printKnapsackTable(const vector<vector<int>>& dp) {
+    cout << "\nТаблица ДП (строки — предметы 0..N, столбцы — вместимость 0..W):\n";
+    cout << setw(4) << "i\\w" << " |";
+    for (size_t w = 0; w < dp[0].size(); ++w) {
+        cout << setw(4) << w;
+    }
+    cout << "\n-----+" << string(dp[0].size() * 4, '-') << "\n";
+
+    for (size_t i = 0; i < dp.size(); ++i) {
+        cout << setw(4) << i << " |";
+        for (size_t w = 0; w < dp[i].size(); ++w) {
+            cout << setw(4) << dp[i][w];
+        }
+        cout << "\n";
+    }
+}
+
+void runKnapsackTask() {
+    cout << "\n================ ЧАСТЬ 1: ЗАДАЧА О РЮКЗАКЕ (0/1) ================\n";
+    cout << "1 — Использовать тестовый набор из методички (N=4, W=10)\n";
+    cout << "2 — Ввести данные вручную\n";
+    cout << "Ваш выбор: ";
+    int mode;
+    cin >> mode;
+
+    int n, W;
+    vector<int> weights, values;
+
+    if (mode == 1) {
+        n = 4;
+        W = 10;
+        weights = { 2, 3, 4, 5 };
+        values = { 3, 4, 5, 8 };
+        cout << "Загружены тестовые данные: N = 4, W = 10\n";
+        for (int i = 0; i < n; ++i) {
+            cout << "Предмет " << i << ": вес = " << weights[i] << ", ценность = " << values[i] << "\n";
+        }
+    }
+    else {
+        cout << "Введите количество предметов N: ";
+        cin >> n;
+        cout << "Введите вместимость рюкзака W: ";
+        cin >> W;
+        weights.resize(n);
+        values.resize(n);
+        for (int i = 0; i < n; ++i) {
+            cout << "Предмет " << i << " (вес ценность): ";
+            cin >> weights[i] >> values[i];
+        }
+    }
+
+    // Замер времени: 1. Рекурсия + мемоизация
+    auto start = high_resolution_clock::now();
+    int resMemo = knapsackMemo(W, weights, values);
+    auto end = high_resolution_clock::now();
+    auto timeMemo = duration_cast<nanoseconds>(end - start).count();
+
+    // Замер времени: 2. Табличный метод 2D
+    vector<vector<int>> dp2D;
+    start = high_resolution_clock::now();
+    int resTable2D = knapsackTable2D(W, weights, values, dp2D);
+    end = high_resolution_clock::now();
+    auto timeTable2D = duration_cast<nanoseconds>(end - start).count();
+
+    // Замер времени: 3. Оптимизированный 1D метод
+    start = high_resolution_clock::now();
+    int resOpt1D = knapsackOptimized1D(W, weights, values);
+    end = high_resolution_clock::now();
+    auto timeOpt1D = duration_cast<nanoseconds>(end - start).count();
+
+    // Восстановление решения и вывод таблицы
+    printKnapsackTable(dp2D);
+    vector<int> selected = recoverKnapsackItems(W, weights, dp2D);
+
+    int totalWeight = 0;
+    cout << "\nВыбранные предметы (индексы): ";
+    for (int idx : selected) {
+        cout << idx << " ";
+        totalWeight += weights[idx];
+    }
+    cout << "\nСуммарный вес: " << totalWeight << " из " << W << "\n";
+    cout << "Максимальная стоимость: " << resTable2D << "\n";
+
+    cout << "\n--- Сравнение производительности подходов ---\n";
+    cout << left << setw(30) << "Подход" << setw(15) << "Результат" << "Время (нс)\n";
+    cout << string(60, '-') << "\n";
+    cout << left << setw(30) << "1. Рекурсия + мемоизация" << setw(15) << resMemo << timeMemo << " нс\n";
+    cout << left << setw(30) << "2. Табличный (2D)" << setw(15) << resTable2D << timeTable2D << " нс\n";
+    cout << left << setw(30) << "3. Оптимизированный (1D)" << setw(15) << resOpt1D << timeOpt1D << " нс\n";
+}
+
+
+// ЧАСТЬ 2. LCS С ВЕСАМИ СИМВОЛОВ (ТАБЛИЧНЫЙ МЕТОД + ВОССТАНОВЛЕНИЕ)
+
+
+struct WeightedLCSResult {
+    int maxWeight;
+    string subsequence;
+    vector<vector<int>> dp;
+};
+
+// Табличный алгоритм LCS, максимизирующий суммарный вес совпадающих символов
+WeightedLCSResult weightedLCS(const string& X, const string& Y, const unordered_map<char, int>& charWeights) {
+    int m = static_cast<int>(X.length());
+    int n = static_cast<int>(Y.length());
+    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));
+
+    auto getWeight = [&](char c) -> int {
+        auto it = charWeights.find(c);
+        return (it != charWeights.end()) ? it->second : 1; // По умолчанию вес 1, если не задан
+        };
+
+    // Заполнение таблицы ДП
+    for (int i = 1; i <= m; ++i) {
+        for (int j = 1; j <= n; ++j) {
+            if (X[i - 1] == Y[j - 1]) {
+                dp[i][j] = dp[i - 1][j - 1] + getWeight(X[i - 1]);
+            }
+            else {
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]);
+            }
+        }
+    }
+
+    // Восстановление оптимальной подпоследовательности
+    string lcsStr = "";
+    int i = m, j = n;
+    while (i > 0 && j > 0) {
+        if (X[i - 1] == Y[j - 1] && dp[i][j] == dp[i - 1][j - 1] + getWeight(X[i - 1])) {
+            lcsStr = X[i - 1] + lcsStr;
+            --i;
+            --j;
+        }
+        else if (dp[i - 1][j] >= dp[i][j - 1]) {
+            --i;
+        }
+        else {
+            --j;
+        }
+    }
+
+    return { dp[m][n], lcsStr, dp };
+}
+
+// Вывод таблицы ДП для Weighted LCS
+void printLCSTable(const string& X, const string& Y, const vector<vector<int>>& dp) {
+    cout << "\nТаблица ДП для Weighted LCS:\n";
+    cout << setw(4) << " " << setw(4) << "#";
+    for (char c : Y) {
+        cout << setw(4) << c;
+    }
+    cout << "\n----+" << string((Y.size() + 1) * 4, '-') << "\n";
+
+    for (size_t i = 0; i < dp.size(); ++i) {
+        char rowChar = (i == 0) ? '#' : X[i - 1];
+        cout << setw(3) << rowChar << " |";
+        for (size_t j = 0; j < dp[i].size(); ++j) {
+            cout << setw(4) << dp[i][j];
+        }
+        cout << "\n";
+    }
+}
+
+void runWeightedLCSTask() {
+    cout << "\n============ ЧАСТЬ 2: LCS С ВЕСАМИ СИМВОЛОВ ============\n";
+    cout << "1 — Использовать тестовые строки (X = \"ABCBDAB\", Y = \"BDCABA\")\n";
+    cout << "2 — Ввести строки и веса вручную\n";
+    cout << "Ваш выбор: ";
+    int mode;
+    cin >> mode;
+
+    string X, Y;
+    unordered_map<char, int> charWeights;
+
+    if (mode == 1) {
+        X = "ABCBDAB";
+        Y = "BDCABA";
+        // Задаём разные веса символам, чтобы показать отличие от обычного LCS:
+        // Обычный LCS: "BCBA" (вес 2+3+2+5 = 12), но "BDAB" имеет вес 2+10+5+2 = 19!
+        charWeights = {
+            {'A', 5},
+            {'B', 2},
+            {'C', 3},
+            {'D', 10}
+        };
+        cout << "Строка X: " << X << "\n";
+        cout << "Строка Y: " << Y << "\n";
+        cout << "Веса символов: A=5, B=2, C=3, D=10\n";
+    }
+    else {
+        cout << "Введите строку X: ";
+        cin >> X;
+        cout << "Введите строку Y: ";
+        cin >> Y;
+
+        // Собираем все уникальные символы из обеих строк
+        string uniqueChars = "";
+        for (char c : X + Y) {
+            if (uniqueChars.find(c) == string::npos) {
+                uniqueChars += c;
+            }
+        }
+
+        cout << "Задайте целочисленный вес для каждого уникального символа:\n";
+        for (char c : uniqueChars) {
+            int w;
+            cout << "Вес символа '" << c << "': ";
+            cin >> w;
+            charWeights[c] = w;
+        }
+    }
+
+    WeightedLCSResult res = weightedLCS(X, Y, charWeights);
+    printLCSTable(X, Y, res.dp);
+
+    cout << "\nМаксимальный вес общей подпоследовательности: " << res.maxWeight << "\n";
+    cout << "Восстановленная подпоследовательность: \"" << res.subsequence << "\" (длина = " << res.subsequence.length() << ")\n";
+}
+
+
+// ГЛАВНОЕ МЕНЮ (ЧАСТЬ 3)
+
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    while (true) {
+        cout << "\n========================================================\n";
+        cout << "Лабораторная работа №14. Вариант 9\n";
+        cout << "1. Задача о рюкзаке (3 подхода + сравнение)\n";
+        cout << "2. Наибольшая общая подпоследовательность (LCS с весами)\n";
+        cout << "0. Выход\n";
+        cout << "Выберите пункт меню: ";
+
+        int choice;
+        if (!(cin >> choice)) break;
+
+        if (choice == 1) {
+            runKnapsackTask();
+        }
+        else if (choice == 2) {
+            runWeightedLCSTask();
+        }
+        else if (choice == 0) {
+            cout << "Завершение работы.\n";
+            break;
+        }
+        else {
+            cout << "Некорректный выбор. Повторите ввод.\n";
+        }
+    }
+
+    return 0;
+}
