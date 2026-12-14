@@ -1,0 +1,188 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <memory>
+#include <stdexcept>
+
+using namespace std;
+
+// === Абстрактный базовый класс ===
+class Sport {
+protected:
+    string athleteName;
+    double athleteWeight; // вес спортсмена в кг
+
+private:
+    static int objectCount; // статическое поле для подсчёта активных объектов
+
+public:
+    Sport(const string& name, double weight)
+        : athleteName(name), athleteWeight(weight) {
+        ++objectCount;
+    }
+
+    // Конструктор копирования (нужен для корректного подсчёта при clone())
+    Sport(const Sport& other)
+        : athleteName(other.athleteName), athleteWeight(other.athleteWeight) {
+        ++objectCount;
+    }
+
+    // Виртуальный деструктор обязателен для корректного удаления наследников
+    virtual ~Sport() {
+        --objectCount;
+    }
+
+    // Чисто виртуальные методы
+    virtual double burnCalories(int timeMinutes) const = 0;
+    virtual string getSportName() const = 0;
+
+    // Виртуальный метод клонирования (паттерн Прототип)
+    virtual unique_ptr<Sport> clone() const = 0;
+
+    // Общий метод вывода информации
+    virtual void printInfo(int timeMinutes) const {
+        cout << "Вид спорта: " << getSportName()
+            << " | Спортсмен: " << athleteName
+            << " (" << athleteWeight << " кг)"
+            << " | Время: " << timeMinutes << " мин."
+            << " | Сожжено калорий: " << burnCalories(timeMinutes) << " ккал" << endl;
+    }
+
+    // Статический метод получения количества объектов
+    static int getObjectCount() {
+        return objectCount;
+    }
+};
+
+// Инициализация статического поля
+int Sport::objectCount = 0;
+
+// === Производный класс 1: Бег ===
+class Running : public Sport {
+private:
+    double speedKmh; // средняя скорость (км/ч)
+
+public:
+    Running(const string& name, double weight, double speed)
+        : Sport(name, weight), speedKmh(speed) {}
+
+    string getSportName() const override {
+        return "Бег (" + to_string(static_cast<int>(speedKmh)) + " км/ч)";
+    }
+
+    // Формула расчёта калорий: ~1 ккал на 1 кг веса за 1 км дистанции
+    double burnCalories(int timeMinutes) const override {
+        double distanceKm = speedKmh * (timeMinutes / 60.0);
+        return athleteWeight * distanceKm * 1.036;
+    }
+
+    unique_ptr<Sport> clone() const override {
+        return make_unique<Running>(*this);
+    }
+};
+
+// === Производный класс 2: Плавание ===
+class Swimming : public Sport {
+private:
+    string strokeStyle; // стиль плавания (кроль, брасс и т.д.)
+
+public:
+    Swimming(const string& name, double weight, const string& style)
+        : Sport(name, weight), strokeStyle(style) {}
+
+    string getSportName() const override {
+        return "Плавание (" + strokeStyle + ")";
+    }
+
+    // Расчёт по метаболическому эквиваленту (MET)
+    double burnCalories(int timeMinutes) const override {
+        double met = (strokeStyle == "баттерфляй") ? 11.0 : 8.0;
+        return (met * 3.5 * athleteWeight / 200.0) * timeMinutes;
+    }
+
+    unique_ptr<Sport> clone() const override {
+        return make_unique<Swimming>(*this);
+    }
+};
+
+// === Производный класс 3: Велоспорт ===
+class Cycling : public Sport {
+private:
+    bool isMountainBike; // шоссейный или горный велосипед
+
+public:
+    Cycling(const string& name, double weight, bool mountain)
+        : Sport(name, weight), isMountainBike(mountain) {}
+
+    string getSportName() const override {
+        return isMountainBike ? "Велоспорт (горный)" : "Велоспорт (шоссейный)";
+    }
+
+    double burnCalories(int timeMinutes) const override {
+        double met = isMountainBike ? 8.5 : 7.0;
+        return (met * 3.5 * athleteWeight / 200.0) * timeMinutes;
+    }
+
+    unique_ptr<Sport> clone() const override {
+        return make_unique<Cycling>(*this);
+    }
+};
+
+// === Фабрика объектов (паттерн Factory Method) ===
+class SportFactory {
+public:
+    enum class SportType {
+        RUNNING,
+        SWIMMING,
+        CYCLING
+    };
+
+    static unique_ptr<Sport> createSport(SportType type, const string& name, double weight,
+        double numParam = 10.0, const string& strParam = "кроль", bool boolParam = false) {
+        switch (type) {
+        case SportType::RUNNING:
+            return make_unique<Running>(name, weight, numParam);
+        case SportType::SWIMMING:
+            return make_unique<Swimming>(name, weight, strParam);
+        case SportType::CYCLING:
+            return make_unique<Cycling>(name, weight, boolParam);
+        default:
+            throw invalid_argument("Неизвестный вид спорта");
+        }
+    }
+};
+
+// === Главная функция ===
+int main() {
+    setlocale(LC_ALL, "ru");
+
+    cout << "Активных объектов до создания: " << Sport::getObjectCount() << endl;
+
+    // 1. Создание объектов через фабрику и помещение в полиморфный контейнер
+    vector<unique_ptr<Sport>> workouts;
+    workouts.push_back(SportFactory::createSport(SportFactory::SportType::RUNNING, "Алексей", 75.0, 12.0));
+    workouts.push_back(SportFactory::createSport(SportFactory::SportType::SWIMMING, "Мария", 60.0, 0, "баттерфляй"));
+    workouts.push_back(SportFactory::createSport(SportFactory::SportType::CYCLING, "Дмитрий", 82.0, 0, "", true));
+
+    cout << "Активных объектов после фабрики: " << Sport::getObjectCount() << endl;
+
+    // 2. Демонстрация полиморфизма (тренировка длится 45 минут)
+    cout << "\n--- Отчёт по тренировкам (45 минут) ---" << endl;
+    for (const auto& workout : workouts) {
+        workout->printInfo(45);
+    }
+
+    // 3. Демонстрация клонирования (метод clone())
+    cout << "\n--- Клонирование первой тренировки ---" << endl;
+    unique_ptr<Sport> clonedWorkout = workouts[0]->clone();
+    cout << "Клон создан: ";
+    clonedWorkout->printInfo(30);
+    cout << "Активных объектов после клонирования: " << Sport::getObjectCount() << endl;
+
+    // Очистка вектора и клона для проверки работы деструкторов
+    workouts.clear();
+    clonedWorkout.reset();
+    cout << "\nАктивных объектов после удаления всех экземпляров: " << Sport::getObjectCount() << endl;
+
+    return 0;
+}
