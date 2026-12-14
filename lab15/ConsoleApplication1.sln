@@ -1,0 +1,181 @@
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <unordered_map>
+#include <algorithm>
+#include <locale>
+#include <codecvt>
+
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#endif
+
+using namespace std;
+
+// 1. Вычисление префикс-функции для кириллицы (wstring) за O(m)
+vector<int> computePrefixFunction(const wstring& pattern) {
+    int m = static_cast<int>(pattern.size());
+    vector<int> pi(m, 0);
+
+    for (int i = 1; i < m; i++) {
+        int j = pi[i - 1];
+        while (j > 0 && pattern[i] != pattern[j]) {
+            j = pi[j - 1];
+        }
+        if (pattern[i] == pattern[j]) {
+            j++;
+        }
+        pi[i] = j;
+    }
+    return pi;
+}
+
+// 2. Алгоритм Кнута-Морриса-Пратта (КМП) для поиска всех вхождений за O(n + m)
+vector<int> kmpSearch(const wstring& text, const wstring& pattern) {
+    vector<int> positions;
+    int n = static_cast<int>(text.size());
+    int m = static_cast<int>(pattern.size());
+
+    if (m == 0 || m > n) return positions;
+
+    vector<int> pi = computePrefixFunction(pattern);
+    int j = 0;
+
+    for (int i = 0; i < n; i++) {
+        while (j > 0 && text[i] != pattern[j]) {
+            j = pi[j - 1];
+        }
+        if (text[i] == pattern[j]) {
+            j++;
+        }
+        if (j == m) {
+            positions.push_back(i - m + 1);
+            j = pi[j - 1];
+        }
+    }
+    return positions;
+}
+
+// 3. Частотный словарь символов с использованием STL unordered_map (Вариант 9)
+void buildFrequencyDictionary(const wstring& text) {
+    unordered_map<wchar_t, int> freqMap;
+
+    for (wchar_t ch : text) {
+        if (ch == L'\n' || ch == L'\r') continue;
+        freqMap[ch]++;
+    }
+
+    // Сортируем результаты по убыванию частоты с помощью STL vector + sort
+    vector<pair<wchar_t, int>> sortedFreq(freqMap.begin(), freqMap.end());
+
+    sort(sortedFreq.begin(), sortedFreq.end(), [](const pair<wchar_t, int>& a, const pair<wchar_t, int>& b) {
+        if (a.second != b.second) return a.second > b.second;
+        return a.first < b.first;
+        });
+
+    wcout << L"\n--- Частотный словарь символов (STL unordered_map) ---\n";
+    for (const auto& item : sortedFreq) {
+        if (item.first == L' ') {
+            wcout << L"'[пробел]' : " << item.second << L"\n";
+        }
+        else {
+            wcout << L"'" << item.first << L"' : " << item.second << L"\n";
+        }
+    }
+}
+
+// Чтение UTF-8 файла в wstring
+bool readFromFile(const string& filename, wstring& outText) {
+    ifstream file(filename, ios::binary);
+    if (!file.is_open()) return false;
+
+    string utf8Content((istreambuf_iterator<char>(file)), istreambuf_iterator<char>());
+
+    // Удаляем UTF-8 BOM, если он есть в начале файла
+    if (utf8Content.size() >= 3 &&
+        static_cast<unsigned char>(utf8Content[0]) == 0xEF &&
+        static_cast<unsigned char>(utf8Content[1]) == 0xBB &&
+        static_cast<unsigned char>(utf8Content[2]) == 0xBF) {
+        utf8Content.erase(0, 3);
+    }
+
+    wstring_convert<codecvt_utf8_utf16<wchar_t>> converter;
+    outText = converter.from_bytes(utf8Content);
+    return true;
+}
+
+int main() {
+#ifdef _WIN32
+    // Переключаем стандартные потоки консоли Windows в нативный режим Unicode (UTF-16)
+    _setmode(_fileno(stdout), _O_U16TEXT);
+    _setmode(_fileno(stdin), _O_U16TEXT);
+    _setmode(_fileno(stderr), _O_U16TEXT);
+#endif
+
+    wcout << L"=== Лабораторная работа №15 (Вариант 9: КМП для кириллицы + STL) ===\n";
+    wcout << L"Выберите источник текста:\n";
+    wcout << L"1 - Ввод с клавиатуры\n";
+    wcout << L"2 - Чтение из файла\n";
+    wcout << L"Ваш выбор: ";
+
+    int choice = 0;
+    wcin >> choice;
+    wcin.ignore();
+
+    wstring text;
+    if (choice == 1) {
+        wcout << L"Введите текст (на русском или английском): ";
+        getline(wcin, text);
+    }
+    else if (choice == 2) {
+        wstring wfilename;
+        wcout << L"Введите имя файла (например, input.txt): ";
+        getline(wcin, wfilename);
+
+        string filename(wfilename.begin(), wfilename.end());
+        if (!readFromFile(filename, text)) {
+            wcerr << L"Ошибка: не удалось открыть файл.\n";
+            return 1;
+        }
+        wcout << L"Считанный текст:\n" << text << L"\n";
+    }
+    else {
+        wcerr << L"Некорректный выбор.\n";
+        return 1;
+    }
+
+    wstring pattern;
+    wcout << L"Введите образец для поиска: ";
+    getline(wcin, pattern);
+
+    // Вывод префикс-функции образца
+    vector<int> pi = computePrefixFunction(pattern);
+    wcout << L"\nПрефикс-функция образца: ";
+    for (int val : pi) {
+        wcout << val << L" ";
+    }
+    wcout << L"\n";
+
+    // Поиск всех вхождений с помощью КМП
+    vector<int> positions = kmpSearch(text, pattern);
+
+    wcout << L"\n--- Результаты поиска КМП ---\n";
+    if (positions.empty()) {
+        wcout << L"Вхождения образца не найдены.\n";
+    }
+    else {
+        wcout << L"Найдено вхождений: " << positions.size() << L"\n";
+        wcout << L"Позиции (индексация с 0 по символам): ";
+        for (int pos : positions) {
+            wcout << pos << L" ";
+        }
+        wcout << L"\n";
+    }
+
+    // Частотный словарь по варианту 9
+    buildFrequencyDictionary(text);
+
+    return 0;
+}
